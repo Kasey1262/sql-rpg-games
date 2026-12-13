@@ -4,18 +4,21 @@ sys.path.insert(0, '../game')
 import judge
 G = '../game/'
 schema = open(G + 'schema.sql').read(); arena = json.load(open(G + 'questions.json')); learn = json.load(open(G + 'learn.json')); judge_src = open(G + 'judge.py').read()
+# extra.json: questions only Query Quest uses. They are added after the shared bank, so X(0) is the first one in extra.json
+extra = json.load(open('extra.json')); base_n = len(arena); arena = arena + extra
 L = lambda *ix: ['L%d' % i for i in ix]
 A = lambda *ix: ['A%d' % i for i in ix]
+X = lambda *ix: ['A%d' % (base_n + i) for i in ix]
 # region order left to right: pool = questions monsters ask, boss = the boss question (its phases follow automatically)
 POOLS = [
     {'pool': L(0, 1, 2, 3, 5, 6), 'boss': 'L4'},
     {'pool': L(7, 8) + ['L8p0'] + A(0, 1, 2, 3), 'boss': 'A4'},
     {'pool': L(9, 10, 11) + ['L11p0'] + A(5, 6, 7, 8), 'boss': 'A9'},
     {'pool': L(16, 17, 18, 19, 20) + ['L20p0'] + A(26, 27, 28, 29, 30, 31), 'boss': 'A32'},
-    {'pool': L(12, 13) + A(10, 11, 12), 'boss': 'A13'},
-    {'pool': L(14) + A(14, 15, 16), 'boss': 'A17'},
-    {'pool': A(18, 19, 20), 'boss': 'A21'},
-    {'pool': L(15) + ['L15p0'] + A(22, 23, 24), 'boss': 'A25'},
+    {'pool': L(12, 13) + A(10, 11, 12) + X(0), 'boss': 'A13'},
+    {'pool': L(14) + A(14, 15, 16) + X(1), 'boss': 'A17'},
+    {'pool': A(18, 19, 20) + X(2, 3), 'boss': 'A21'},
+    {'pool': L(15) + ['L15p0'] + A(22, 23, 24) + X(4), 'boss': 'A25'},
 ]
 def get(key):
     base, _, ph = key[1:].partition('p')

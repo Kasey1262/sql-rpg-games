@@ -149,6 +149,8 @@ REGIONS.forEach((r,i) => { r.pool = POOLS[i].pool; r.bq = POOLS[i].boss; const b
 
 // ================= world generation =================
 const TS = 16, RW = 150, H = 26, W = RW * REGIONS.length;
+// Change this number to get a whole new map (old saves move to their last campfire)
+const MAP_SEED = 20261213;
 const AIR=0, GROUND=1, BRICK=2, QB=3, USED=4, PLAT=5, LIQ=6, GATE=7;
 const tiles = new Uint8Array(W*H), deco = new Array(W).fill(null);
 const tAt = (x,y) => x < 0 || x >= W ? GATE : y < 0 || y >= H ? AIR : tiles[y*W+x];
@@ -157,7 +159,7 @@ function rng(seed){ return () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let 
 const hash = n => { n = (n ^ 61) ^ (n >>> 16); n = n + (n << 3); n = n ^ (n >>> 4); n = Math.imul(n, 0x27d4eb2d); return (n ^ (n >>> 15)) >>> 0; };
 const SPAWNS = [], CPS = [], COINS0 = [], BOSSES = [];
 (function gen(){
-  const R = rng(20261212);
+  const R = rng(MAP_SEED);
   const ri = (a,b) => a + Math.floor(R()*(b-a+1));
   let gy = 18;
   const col = (x, top) => { for (let y = top; y < H; y++) tiles[y*W+x] = GROUND; };
@@ -252,13 +254,21 @@ const AFX = {
   double:{flag:1, f:()=>'Double jump'},
   pandas:{flag:1, f:()=>'Every pandas strike is a critical hit'}
 };
+// ===== Balance: change these numbers to make the game easier or harder =====
+const START_GOLD = 50, START_POTS = 3;   // what a new game starts with
+const POTION_PRICE = 20, HINT_PRICE = 10; // gold
+const MON_HP_BASE = 14, MON_HP_PER_LV = 11; // monster HP = base + perLv * region level
+const MON_DMG_BASE = 4, MON_DMG_PER_LV = 3; // monster hit = base + perLv * region level
+const DEATH_GOLD_LOSS = 0.05;           // share of gold lost when you fall in battle
+// ==========================================================================
 const UNIQ = [
   {id:'planner', t:'helm', b:'crown', n:'Crown of the Query Planner', fx:{skeleton:1, count:1}, lore:'It reads your query before you do.'},
   {id:'window', t:'weapon', b:'flame', n:'Windowblade', fx:{crit:100}, lore:'OVER (PARTITION BY your enemies).'},
   {id:'null', t:'armor', b:'plate', n:'Cloak of NULL', fx:{wind:1, dodge:25}, lore:'Nothing equals it. Not even itself.'},
   {id:'feather', t:'boots', b:'greaves', n:'Feather Boots of Recursion', fx:{double:1, speed:15}, lore:'Jump, then jump again from inside the jump.'},
   {id:'bamboo', t:'charm', b:'rune', n:'Bamboo Codex', fx:{pandas:1, xp:20}, lore:'Written by a very patient panda.'},
-  {id:'ages', t:'charm', b:'amulet', n:'Index of Ages', fx:{xp:50, mf:30}, lore:'Sorted, unique, and very old.'}
+  {id:'ages', t:'charm', b:'amulet', n:'Index of Ages', fx:{xp:50, mf:30}, lore:'Sorted, unique, and very old.'},
+  {id:'sum', t:'weapon', b:'axe', n:'Axe of SUM()', fx:{life:20, gold:40}, lore:'Many small rows, one mighty total.'}
 ];
 const ADJ = ['Grim','Silent','Lucky','Bright','Hollow','Swift','Ancient','Cursed','Golden','Feral','Quiet','Null'];
 const NOUN = {weapon:['Cursor','Fang','Edge','Pointer','Spike'], helm:['Crown','Visor','Hood','Dome'], armor:['Shell','Ward','Coat','Bastion'], boots:['Stride','Step','Path','Sprint'], charm:['Index','Token','Sigil','Key']};
@@ -293,7 +303,7 @@ const MAIN = {atk:'Attack', hp:'Max HP', armor:'Armor', speed:'Run speed %'};
 // ================= state =================
 const KEY = 'query-quest-v1';
 function newState(){
-  return {v:1, p:{x:0, y:0, hp:0, lvl:1, xp:0, gold:0, pots:2}, cp:0, cps:[0], eq:{weapon:{t:'weapon',b:'sword',r:0,il:1,s:{atk:6},n:'Rusty Sword'}, armor:{t:'armor',b:'tunic',r:0,il:1,s:{armor:1,hp:6},n:'Tunic'}},
+  return {v:1, p:{x:0, y:0, hp:0, lvl:1, xp:0, gold:START_GOLD, pots:START_POTS}, cp:0, cps:[0], eq:{weapon:{t:'weapon',b:'sword',r:0,il:1,s:{atk:6},n:'Rusty Sword'}, armor:{t:'armor',b:'tunic',r:0,il:1,s:{armor:1,hp:6},n:'Tunic'}},
     bag:[], solved:{}, boss:{}, down:{}, used:[], esc:5, drops:[], combo:0, best:0, tut:0, seen:{}};
 }
 function fixState(s){
@@ -318,6 +328,10 @@ function save(){
     try { await art.publish(html); } catch(e) {}
   }, 1500);
 }
+// a save made on another map: forget positions and opened Q-blocks, keep everything else
+const mapChanged = state.seed !== MAP_SEED && (state.seed !== undefined || !!state.p.x);
+if (mapChanged) { state.p.x = 0; state.p.y = 0; state.used = []; }
+state.seed = MAP_SEED;
 for (const u of state.used) tiles[u] = USED;
 function openGates(){ for (const [r,n] of Object.entries(state.boss)) if (n > 0 && +r < REGIONS.length-1) { const x0 = +r*RW; for (let y = 0; y < H; y++) for (const gx of [x0+RW-3, x0+RW-2]) if (tiles[y*W+gx] === GATE) tiles[y*W+gx] = AIR; } }
 openGates();
@@ -506,7 +520,7 @@ let cam = {x:0, y:0}, mons = [], coins = [], drops = [], parts = [], floats = []
 function spawnPos(cp){ const c = CPS[cp]; return {x:c.x*TS + 20, y:(c.gy)*TS - P.h}; }
 function placeAtCp(){ const s = spawnPos(state.cp); P.x = s.x; P.y = s.y; P.vx = P.vy = 0; P.safe = {x:P.x, y:P.y}; }
 function makeMon(def, r, x, y, x0, x1, elite, boss){
-  const tier = REGIONS[r].lv, base = Math.round(16 + 14*tier);
+  const tier = REGIONS[r].lv, base = Math.round(MON_HP_BASE + MON_HP_PER_LV*tier);
   return {def, r, x, y, w:boss?36:12, h:boss?40:12, vx:0, vy:0, x0, x1, tier, elite, boss, hp: base*(elite?2.2:1), max: base*(elite?2.2:1), dir: Math.random()<.5?-1:1, hop: Math.random()*2, dead:false, stun:0, t:Math.random()*6, ox:x};
 }
 function spawnAll(){
@@ -519,6 +533,7 @@ function spawnAll(){
   coins = COINS0.map(c => ({x:c.x, y:c.y, got:false}));
 }
 spawnAll();
+if (mapChanged) { const s = spawnPos(state.cp); state.drops = state.drops.map((d, i) => ({x:s.x + 16 + (i%8)*10, y:s.y - 24, it:d.it})); }
 drops = state.drops.map(d => ({x:d.x, y:d.y, vy:0, it:d.it, t:0}));
 if (!state.p.hp) { state.p.hp = stats().maxhp; }
 if (state.p.x) { P.x = state.p.x; P.y = state.p.y; P.safe = {x:P.x, y:P.y}; } else placeAtCp();
@@ -574,7 +589,7 @@ function hurtPlayer(dmg, why){
   hudDirty = true;
 }
 function defeat(why){
-  const lost = Math.floor(state.p.gold * .1);
+  const lost = Math.floor(state.p.gold * DEATH_GOLD_LOSS);
   state.p.gold -= lost; state.p.hp = stats().maxhp; state.combo = 0; state.esc = 5;
   placeAtCp(); P.inv = 2;
   toast(`${why} You wake at the campfire${lost ? ` and dropped ${lost} gold` : ''}.`, '#ff5a4e');
@@ -871,14 +886,14 @@ $('campm').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
   if (a === 'close') { closeSheet('camp'); if (!state.tut) { state.tut = 1; save(); } }
   if (a === 'rest') { state.p.hp = stats().maxhp; state.down = {}; spawnAll(); toast('You rest. Monsters and bosses return.', '#b8f04a'); hudDirty = true; save(); closeSheet('camp'); }
-  if (a === 'pot') { if (state.p.gold < 30) toast('Not enough gold.', '#ff5a4e'); else if (state.p.pots >= 9) toast('You can carry 9 potions.'); else { state.p.gold -= 30; state.p.pots++; hudDirty = true; save(); toast('Bought a potion.', '#ff8a8a'); hud(); openCamp(state.cp); } }
+  if (a === 'pot') { if (state.p.gold < POTION_PRICE) toast('Not enough gold.', '#ff5a4e'); else if (state.p.pots >= 9) toast('You can carry 9 potions.'); else { state.p.gold -= POTION_PRICE; state.p.pots++; hudDirty = true; save(); toast('Bought a potion.', '#ff8a8a'); hud(); openCamp(state.cp); } }
   if (a === 'go') { state.cp = +b.dataset.i; placeAtCp(); cam.x = P.x - VW/2; save(); closeSheet('camp'); }
 });
 function openCamp(i){
   $('campt').textContent = 'Campfire';
   $('camptxt').textContent = `${REGIONS[CPS[i].r].n}. Your HP is restored and progress saved here. Run-aways are back to 5. Resting brings back the monsters (and bosses) so you can farm loot.`;
   const travel = state.cps.filter(k => k !== i).sort((a,b)=>a-b).map(k => `<button class="btn" type="button" data-a="go" data-i="${k}">Travel to ${esc(REGIONS[CPS[k].r].n)} (${CPS[k].x % RW < 20 ? 'entrance' : 'midway'})</button>`).join('');
-  $('campm').innerHTML = `<button class="btn go" type="button" data-a="rest">Rest (monsters return)</button><button class="btn" type="button" data-a="pot">Buy a potion: 30 gold (you have ${state.p.gold})</button>${travel}<button class="btn ghost" type="button" data-a="close">Leave</button>`;
+  $('campm').innerHTML = `<button class="btn go" type="button" data-a="rest">Rest (monsters return)</button><button class="btn" type="button" data-a="pot">Buy a potion: ${POTION_PRICE} gold (you have ${state.p.gold})</button>${travel}<button class="btn ghost" type="button" data-a="close">Leave</button>`;
   openSheet('camp');
 }
 let selItem = null;
@@ -1052,7 +1067,7 @@ function renderBattleBars(){
   else if (B.chest) { mh.className = 'hpb'; mh.innerHTML = '<i style="width:100%;background:#ffd23f"></i>'; }
   else { mh.className = 'hpb'; mh.innerHTML = `<i style="width:${Math.max(0, B.m.hp/B.m.max*100)}%"></i>`; }
   $('potbtn').textContent = `Potion (${state.p.pots})`;
-  const ins = st.insight; $('hintbtn').textContent = ins ? 'Hint (free)' : 'Hint (15 gold)';
+  const ins = st.insight; $('hintbtn').textContent = ins ? 'Hint (free)' : `Hint (${HINT_PRICE} gold)`;
 }
 function renderCombo(){ $('ccombo').hidden = state.combo < 2; $('ccombo').textContent = `COMBO ×${state.combo}`; }
 function showQuestion(first){
@@ -1128,7 +1143,7 @@ async function doSubmit(){
     if (st.wind && !B.wind) { B.wind = true; B.busy = false; msg('bad', why + ' Second Wind blocked the hit!'); if (B.wrongQ >= 3) $('answer').hidden = false; return; }
     if (st.dodge && Math.random()*100 < st.dodge) { B.busy = false; floatText($('bhero'), 'DODGE', '', '#7fd9ff'); msg('bad', why + ' You dodged its attack!'); return; }
     await monsterAttack(B.kind, B.ph + (B.boss ? 1 : 0));
-    const raw = (5 + 4*REGIONS[B.r].lv) * (B.m.elite ? 1.3 : B.boss ? 1.5 + B.ph*.15 : 1);
+    const raw = (MON_DMG_BASE + MON_DMG_PER_LV*REGIONS[B.r].lv) * (B.m.elite ? 1.3 : B.boss ? 1.5 + B.ph*.15 : 1);
     const dmg = Math.max(Math.round(raw*.3), Math.round(raw - st.armor));
     anim($('bhero'), [{transform:'translateX(0)', opacity:1},{transform:'translateX(-14px)', opacity:.35, offset:.25},{transform:'translateX(8px)', opacity:1, offset:.5},{transform:'translateX(0)', opacity:1}], {duration:380});
     floatText($('bhero'), '-'+dmg, '', '#ff5a4e');
@@ -1180,7 +1195,7 @@ $('flee').onclick = () => { if (B && B.busy) return; if (B && B.m) { if (state.e
 $('run').onclick = doRun; $('submit').onclick = doSubmit;
 $('hintbtn').onclick = () => {
   if (!B) return; const st = stats();
-  if (!st.insight && !B.hinted) { if (state.p.gold < 15) { msg('bad', 'A hint costs 15 gold and you do not have enough. Gear with Insight makes hints free.'); return; } state.p.gold -= 15; hudDirty = true; }
+  if (!st.insight && !B.hinted) { if (state.p.gold < HINT_PRICE) { msg('bad', `A hint costs ${HINT_PRICE} gold and you do not have enough. Gear with Insight makes hints free.`); return; } state.p.gold -= HINT_PRICE; hudDirty = true; }
   B.hinted = true; renderBattleBars(); $('hint').hidden = false; $('hint').textContent = 'Hint: ' + B.q.h;
 };
 $('potbtn').onclick = () => { if (drinkPotion()) { renderBattleBars(); floatText($('bhero'), '+HP', '', '#b8f04a'); } };
