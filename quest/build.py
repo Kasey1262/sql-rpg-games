@@ -38,13 +38,19 @@ for r in POOLS:
         rows = json.loads(judge.run(q['a']))['values'] if q.get('lang') == 'py' else db.execute(q['a']).fetchall()
         assert rows and q['q'] and q['h'] and q.get('tt'), k
 assert len(used) == len(set(used)), 'a question is used twice'
+# zh.json: Chinese translation of every question, hint and lesson, keyed like POOLS
+zh = json.load(open('zh.json'))
+for k in used:
+    z = zh.get(k); assert z and z.get('q') and z.get('h'), f'zh.json is missing {k}'
+    if k[0] == 'L' and 'p' not in k: assert z.get('t') and z.get('e'), f'zh.json lesson {k} needs t and e'
+assert not set(zh) - set(used), f'zh.json has unknown keys {set(zh) - set(used)}'
 every = ['L%d' % i for i in range(len(learn))] + ['A%d' % i for i in range(len(arena))]
 missing = [k for k in every if k not in used]
 assert not missing, missing
 assert '</script' not in judge_src
 j = lambda o: json.dumps(o, ensure_ascii=False).replace('<', '\\u003c')
 html = (open('head.part').read() + open('body.part').read())
-for k, v in {'/*SCHEMA*/': j(schema), '/*QS*/': j(arena), '/*LEARN*/': j(learn), '/*POOLS*/': j(POOLS), '/*JUDGE*/': judge_src}.items():
+for k, v in {'/*SCHEMA*/': j(schema), '/*QS*/': j(arena), '/*LEARN*/': j(learn), '/*POOLS*/': j(POOLS), '/*ZH*/': j(zh), '/*JUDGE*/': judge_src}.items():
     assert html.count(k) == 1, k; html = html.replace(k, v)
 open('index.html', 'w').write(html)
 print('ok', len(used), 'questions in', len(POOLS), 'regions,', len(html), 'bytes')

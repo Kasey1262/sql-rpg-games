@@ -52,6 +52,7 @@ quest/
   head.part         Query Quest 的 <head> 和 CSS
   body.part         Query Quest 的页面和全部游戏逻辑（开场介绍页、地图生成、物理、战斗、装备）
   extra.json        只有 Query Quest 用的额外题目
+  zh.json           每道题的中文翻译（题目 q、提示 h，课程还有标题 t 和讲解 e），按 POOLS 里的编号对应
   build.py          区域题库分配（POOLS）、检查，并生成 quest/index.html
 ```
 
@@ -61,6 +62,7 @@ quest/
 - **给两个游戏共用的题库加题**：`game/questions.json` 或 `learn.json`。注意 Data Dungeon 要求每个区域最后一题是 Boss，在中间插题会让后面的编号整体后移，`POOLS` 里的 `A数字` 也要跟着改（`A数字` = 面试题，`L数字` = 课程，`A9p0` = 第 9 题 Boss 的第 2 阶段）。构建脚本会检查每道题都被用到且只用一次。
 - **调难度/数值**（`quest/body.part`）：最常改的数字集中在 `// ===== Balance` 那几行常量里（开局金币和药水、药水和提示价格、怪物血量和伤害、死亡掉金币比例）。玩家属性公式在 `stats()`，装备数值在 `makeItem()`。
 - **改地图**：改 `MAP_SEED` 的数字会得到一张全新的地图。旧存档会自动回到最近的营火，地上的装备也会挪到营火旁边。换完种子最好在浏览器里走一遍，确认没有跳不过去的坑。
+- **加题时记得加中文**：在 `quest/zh.json` 里用同样的编号（比如 `A38`）加上 `q` 和 `h`，构建脚本会检查每道题都有翻译。界面上的中英文写在 `tr('English', '中文')` 里。
 - **新装备 / 传说装备**：`BASES`、`AFX`（词缀）、`UNIQ`（传说）。传说装备的 `fx` 只能用 `AFX` 里已有的效果名。
 
 ### 判题规则

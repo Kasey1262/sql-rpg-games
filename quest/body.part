@@ -41,6 +41,7 @@
           <div class="tag" id="qtag"></div>
           <details class="lesson" id="lesson" hidden><summary id="ltitle"></summary><p id="ltext"></p><pre id="lcode"></pre><button class="btn" id="trybtn" type="button">Try this example</button></details>
           <h3 id="qtext"></h3>
+          <p class="qzh" id="qzh" hidden></p>
           <div class="pat" id="qpat"></div>
           <div class="aid" id="aid" hidden></div>
           <div class="hint" id="hint" hidden></div>
@@ -49,7 +50,7 @@
       </div>
       <div>
         <div class="vict" id="vict" hidden><h3 id="vtitle">Victory!</h3><div id="vtext"></div><ul class="lootl" id="vloot"></ul><div class="acts"><button class="btn go" id="vgo" type="button">Continue</button></div></div>
-        <label for="sql" class="lab" id="codelabel">Your spell (SQL)</label>
+        <div class="labrow"><label for="sql" class="lab" id="codelabel">Your spell (SQL)</label><div class="ilang blang" role="group" aria-label="Language / 语言"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button></div></div>
         <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
         <div class="acts" id="bacts">
           <button class="btn go" id="submit" type="button">⚔ Strike</button>
@@ -58,7 +59,7 @@
           <button class="btn ghost" id="potbtn" type="button">Potion</button>
           <button class="btn ghost" id="answer" type="button" hidden>Show answer</button>
           <button class="btn ghost" id="flee" type="button">Run away</button>
-          <span class="kbd">Ctrl/⌘ + Enter to strike</span>
+          <span class="kbd" id="kbdtip">Ctrl/⌘ + Enter to strike</span>
         </div>
         <div class="msg" id="msg"></div>
         <div class="res" id="res"></div>
@@ -108,6 +109,7 @@
 <script type="application/json" id="qs">/*QS*/</script>
 <script type="application/json" id="learn">/*LEARN*/</script>
 <script type="application/json" id="pools">/*POOLS*/</script>
+<script type="application/json" id="zh">/*ZH*/</script>
 <script type="text/plain" id="judgepy">/*JUDGE*/</script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-asm.min.js"></script>
 <script>
@@ -120,7 +122,11 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const clamp = (v,a,b) => Math.max(a, Math.min(b, v));
 const SCHEMA = JSON.parse($('schema').textContent);
-const ARENA = JSON.parse($('qs').textContent), LEARN = JSON.parse($('learn').textContent), POOLS = JSON.parse($('pools').textContent);
+const ARENA = JSON.parse($('qs').textContent), LEARN = JSON.parse($('learn').textContent), POOLS = JSON.parse($('pools').textContent), ZH = JSON.parse($('zh').textContent);
+// pick the English or Chinese text for the current language (see langOf in the intro section)
+const tr = (en, zh) => langOf() === 'zh' ? zh : en;
+const zhOf = k => ZH[k] || {};
+const regionName = r => tr(REGIONS[r].n, ZH_REGION[r]);
 const JUDGE = $('judgepy').textContent;
 function getQ(key){
   const [base, ph] = key.slice(1).split('p'), parent = (key[0]==='L' ? LEARN : ARENA)[+base];
@@ -885,7 +891,7 @@ function drinkPotion(){
 
 // ================= sheets =================
 function openSheet(id){ document.querySelectorAll('.sheet.show').forEach(s => { if (s.id !== 'battle') s.classList.remove('show'); }); $(id).classList.add('show'); keys.left = keys.right = keys.jump = false; }
-function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', 'No run-aways left! Win this fight, or rest at a campfire to get 5 back.'); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; if (id === 'intro' && !state.tut) { state.tut = 1; save(); } }
+function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; if (id === 'intro' && !state.tut) { state.tut = 1; save(); } }
 function toggleSheet(id){ if ($('battle').classList.contains('show')) return; if ($(id).classList.contains('show')) closeSheet(id); else { if (id === 'bag') renderBag(); if (id === 'jr') renderJournal(); openSheet(id); } }
 $('b-bag').onclick = () => toggleSheet('bag'); $('bagx').onclick = () => closeSheet('bag');
 $('b-jr').onclick = () => toggleSheet('jr'); $('jrx').onclick = () => closeSheet('jr');
@@ -1052,10 +1058,10 @@ let pyPromise = null, py = null;
 function loadPy(onStep){
   if (pyPromise) return pyPromise;
   const t0 = Date.now(), tick = setInterval(()=>onStep(null, Math.round((Date.now()-t0)/1000)), 1000);
-  pyPromise = new Promise((res, rej) => { onStep('Downloading the Python runtime (first time only, about 10–20 MB)…', 0); const s = document.createElement('script'); s.src = PYODIDE + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('could not download Pyodide')); document.head.appendChild(s); })
+  pyPromise = new Promise((res, rej) => { onStep(tr('Downloading the Python runtime (first time only, about 10–20 MB)…', '正在下载 Python 运行环境（只有第一次，约 10–20 MB）…'), 0); const s = document.createElement('script'); s.src = PYODIDE + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('could not download Pyodide')); document.head.appendChild(s); })
     .then(() => loadPyodide({indexURL: PYODIDE}))
-    .then(p => { py = p; onStep('Installing pandas…'); return p.loadPackage('pandas'); })
-    .then(() => { onStep('Loading the tables into DataFrames…'); py.runPython(JUDGE); const db = freshDb(), payload = {};
+    .then(p => { py = p; onStep(tr('Installing pandas…', '正在安装 pandas…')); return p.loadPackage('pandas'); })
+    .then(() => { onStep(tr('Loading the tables into DataFrames…', '正在把数据表载入 DataFrame…')); py.runPython(JUDGE); const db = freshDb(), payload = {};
       for (const [t] of db.exec("SELECT name FROM sqlite_master WHERE type='table'")[0].values) { const r = db.exec(`SELECT * FROM ${t}`)[0]; payload[t] = {columns:r.columns, values:r.values}; }
       db.close(); py.globals.get('load_tables')(JSON.stringify(payload)); clearInterval(tick); return py; })
     .catch(e => { clearInterval(tick); pyPromise = null; throw e; });
@@ -1071,18 +1077,18 @@ function judge(mine, ans, ordered){
   const a = rowsOf(mine), b = rowsOf(ans);
   if (!a.length && !b.length) return [true];
   const ca = a.length ? a[0].length : mine.columns.length, cb = b.length ? b[0].length : ans.columns.length;
-  if (ca !== cb) return [false, `Wrong number of columns: you returned ${ca}, the answer has ${cb}.`, 'cols'];
-  if (a.length !== b.length) return [false, `Wrong number of rows: you returned ${a.length}, the answer has ${b.length}.`, 'rows'];
+  if (ca !== cb) return [false, tr(`Wrong number of columns: you returned ${ca}, the answer has ${cb}.`, `列数不对：你返回了 ${ca} 列，答案有 ${cb} 列。`), 'cols'];
+  if (a.length !== b.length) return [false, tr(`Wrong number of rows: you returned ${a.length}, the answer has ${b.length}.`, `行数不对：你返回了 ${a.length} 行，答案有 ${b.length} 行。`), 'rows'];
   const ka = a.map(r=>JSON.stringify(r)), kb = b.map(r=>JSON.stringify(r));
   if (!ordered) { ka.sort(); kb.sort(); }
-  for (let i=0;i<ka.length;i++) if (ka[i] !== kb[i]) { const order = ordered && [...ka].sort().join() === [...kb].sort().join(); return [false, order ? 'Right rows, wrong order. Check your sorting!' : 'Right shape, but some values differ. Check your conditions or calculations.', order ? 'order' : 'vals']; }
+  for (let i=0;i<ka.length;i++) if (ka[i] !== kb[i]) { const order = ordered && [...ka].sort().join() === [...kb].sort().join(); return [false, order ? tr('Right rows, wrong order. Check your sorting!', '行都对了，但顺序不对。检查一下排序！') : tr('Right shape, but some values differ. Check your conditions or calculations.', '行列数都对，但有些值不一样。检查一下条件或计算。'), order ? 'order' : 'vals']; }
   return [true];
 }
 function table(r, cap){
   const out = r.out ? `<div class="out">${esc(r.out)}</div>` : '';
-  if (!r.columns.length) return out + `<div class="cap">${esc(cap||'')} no rows returned</div>`;
+  if (!r.columns.length) return out + `<div class="cap">${esc(cap||'')} ${tr('no rows returned', '没有返回任何行')}</div>`;
   const rows = r.values.slice(0,100);
-  return out + `<table><thead><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td${typeof v==='number'?' class="num"':''}>${esc(v===null?'NULL':v)}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="cap">${esc(cap||'')} ${r.values.length} row${r.values.length===1?'':'s'}</div>`;
+  return out + `<table><thead><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td${typeof v==='number'?' class="num"':''}>${esc(v===null?'NULL':v)}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="cap">${esc(cap||'')} ${tr(`${r.values.length} row${r.values.length===1?'':'s'}`, `${r.values.length} 行`)}</div>`;
 }
 function keywordScroll(q){
   if (isPy(q)) { const m = [...q.a.matchAll(/\.([a-z_]+)\(/g)].map(x => '.' + x[1] + '()'); return m.length ? m.join('  →  ') : 'result = table[ … ]'; }
@@ -1139,8 +1145,8 @@ function markWrong(k){ const w = state.wrong[k] || {n:0, ok:0}; w.n++; w.ok = 0;
 function markRight(k){
   const w = state.wrong[k]; if (!w) return;
   w.ok++;
-  if (w.ok >= MASTER_AFTER) { delete state.wrong[k]; const q = getQ(k); toast(`Mastered: ${q.p || q.t || 'pattern'}. It leaves your mistake book.`, '#b8f04a'); return 'mastered'; }
-  toast(`Mistake book: ${w.ok}/${MASTER_AFTER} right in a row`, '#7fd9ff');
+  if (w.ok >= MASTER_AFTER) { delete state.wrong[k]; const q = getQ(k); toast(tr(`Mastered: ${q.p || q.t || 'pattern'}. It leaves your mistake book.`, `掌握了：${q.p || q.t || '题型'}。它已移出错题本。`), '#b8f04a'); return 'mastered'; }
+  toast(tr(`Mistake book: ${w.ok}/${MASTER_AFTER} right in a row`, `错题本：已连续答对 ${w.ok}/${MASTER_AFTER} 次`), '#7fd9ff');
 }
 const regionOfKey = k => Math.max(0, REGIONS.findIndex(R => R.pool.includes(k) || R.bkeys.includes(k)));
 function openReview(){
@@ -1150,22 +1156,22 @@ function openReview(){
   B = {m:null, r, kind:'ghost', color:'#9fb4d8', boss:false, ph:0, misses:0, wrongQ:0, wind:false, usedAnswer:false, hinted:false, busy:false, chest:false,
        review:{keys, i:0, firstTry:0, mastered:0}};
   B.key = keys[0];
-  setupBattleView(REGIONS[r], 'Memory Ghost · review');
-  msg('info', `Review: ${keys.length} question${keys.length > 1 ? 's' : ''} you got wrong before. Nothing hits back here. Get one right on the first try ${MASTER_AFTER} times to master it.`);
+  setupBattleView(REGIONS[r], tr('Memory Ghost · review', '记忆幽灵 · 复习'));
+  msg('info', tr(`Review: ${keys.length} question${keys.length > 1 ? 's' : ''} you got wrong before. Nothing hits back here. Get one right on the first try ${MASTER_AFTER} times to master it.`, `复习：${keys.length} 道你以前答错的题。这里没有东西会打你。一道题第一次就答对，累计 ${MASTER_AFTER} 次就算掌握。`));
   showQuestion(true);
 }
 async function reviewNext(){
   const v = B.review; v.i++;
   if (v.i < v.keys.length) {
     B.key = v.keys[v.i]; B.r = regionOfKey(B.key); B.misses = 0; renderBattleBars();
-    await wait(RM?0:500); showQuestion(false); msg('ok', `Next one: ${v.i+1} of ${v.keys.length}.`); return;
+    await wait(RM?0:500); showQuestion(false); msg('ok', tr(`Next one: ${v.i+1} of ${v.keys.length}.`, `下一题：第 ${v.i+1}/${v.keys.length} 道。`)); return;
   }
   const xp = gainXp(v.firstTry * 6 * Math.max(1, state.p.lvl));
   const left = Object.keys(state.wrong).length;
-  $('vtitle').textContent = 'Review done!';
-  $('vtext').textContent = `${v.firstTry}/${v.keys.length} right on the first try, ${v.mastered} mastered, +${xp} XP. ${left ? `${left} still in your mistake book.` : 'Your mistake book is empty!'}`;
+  $('vtitle').textContent = tr('Review done!', '复习完成！');
+  $('vtext').textContent = tr(`${v.firstTry}/${v.keys.length} right on the first try, ${v.mastered} mastered, +${xp} XP. ${left ? `${left} still in your mistake book.` : 'Your mistake book is empty!'}`, `${v.firstTry}/${v.keys.length} 道第一次就答对，掌握了 ${v.mastered} 道，经验 +${xp}。${left ? `错题本里还有 ${left} 道。` : '错题本清空了！'}`);
   $('vloot').innerHTML = '';
-  $('vict').hidden = false; $('bacts').hidden = true; $('sql').disabled = true; msg('ok', 'Come back to any campfire to review again.');
+  $('vict').hidden = false; $('bacts').hidden = true; $('sql').disabled = true; msg('ok', tr('Come back to any campfire to review again.', '在任意营火都可以再次复习。'));
   renderBattleBars(); hudDirty = true; save(); $('vgo').focus();
 }
 function openBattle(m, stomp){
@@ -1174,8 +1180,8 @@ function openBattle(m, stomp){
   B.key = m.boss ? B.keys[0] : pickKey(R.pool);
   setupBattleView(R, m.boss ? `BOSS ${m.def[0]}` : `${m.elite ? 'Elite ' : ''}${m.def[0]} · LV ${m.tier}`);
   if (stomp) {
-    if (m.boss) { msg('info', 'You land on the boss. It shrugs it off!'); }
-    else { const d = Math.min(Math.round(stats().attack*.5), Math.ceil(m.hp) - 1); if (d > 0) { m.hp -= d; setTimeout(() => { floatText($('bmon'), '-'+d); monsterHurt(false); }, RM?0:500); } msg('ok', `First strike! You jumped on it for ${d} damage. Now finish it with a query.`); }
+    if (m.boss) { msg('info', tr('You land on the boss. It shrugs it off!', '你踩在 Boss 头上，它毫不在意！')); }
+    else { const d = Math.min(Math.round(stats().attack*.5), Math.ceil(m.hp) - 1); if (d > 0) { m.hp -= d; setTimeout(() => { floatText($('bmon'), '-'+d); monsterHurt(false); }, RM?0:500); } msg('ok', tr(`First strike! You jumped on it for ${d} damage. Now finish it with a query.`, `先手！你踩它造成了 ${d} 点伤害。现在用查询解决它。`)); }
   }
   showQuestion(true);
 }
@@ -1183,8 +1189,8 @@ function openQuiz(tx, ty, idx){
   const r = regionAt(tx*TS), R = REGIONS[r];
   B = {m:null, r, kind:'chest', color:'#c58a3a', boss:false, ph:0, misses:0, wrongQ:0, wind:false, usedAnswer:false, hinted:false, busy:false, chest:{idx, tx, ty}};
   B.key = pickKey(R.pool);
-  setupBattleView(R, 'Golden Q-block');
-  msg('info', 'A golden Q-block! Answer its pop quiz to open it. It never hits back.');
+  setupBattleView(R, tr('Golden Q-block', '金色 Q 方块'));
+  msg('info', tr('A golden Q-block! Answer its pop quiz to open it. It never hits back.', '金色 Q 方块！答对小测验就能打开它。它不会还手。'));
   showQuestion(true);
 }
 function setupBattleView(R, name){
@@ -1194,67 +1200,91 @@ function setupBattleView(R, name){
   $('bmon').innerHTML = monSvg(B.kind, B.color, B.boss);
   $('bmon').style.width = B.boss ? '44%' : B.chest ? '30%' : B.review ? '32%' : '36%';
   $('mname').textContent = name;
-  $('vict').hidden = true; $('bacts').hidden = false; $('sql').disabled = false; if (B.chest || B.review) { $('flee').textContent = B.review ? 'Stop review' : 'Leave it'; $('flee').disabled = false; }
+  $('vict').hidden = true; $('bacts').hidden = false; $('sql').disabled = false; applyBattleLang(); if (B.chest || B.review) { $('flee').textContent = B.review ? tr('Stop review', '结束复习') : tr('Leave it', '放弃'); $('flee').disabled = false; }
   $('bubble').hidden = true; $('res').innerHTML = ''; msg('', '');
   renderBattleBars(); renderCombo();
   openSheet('battle');
   anim($('bmon'), [{transform:'translateX(60px)', opacity:0},{transform:'translateX(0)', opacity:1}], {duration:450});
 }
+function applyBattleLang(){
+  const lang = langOf();
+  $('battle').lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('.blang button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  $('submit').textContent = tr('⚔ Strike', '⚔ 出招'); $('run').textContent = tr('Test run', '试运行');
+  $('answer').textContent = tr('Show answer', '看答案'); $('trybtn').textContent = tr('Try this example', '运行这个示例');
+  $('kbdtip').textContent = tr('Ctrl/⌘ + Enter to strike', 'Ctrl/⌘ + Enter 出招'); $('vgo').textContent = tr('Continue', '继续');
+}
+document.querySelectorAll('.blang button').forEach(btn => btn.onclick = () => {
+  state.lang = btn.dataset.lang; save(); applyBattleLang();
+  if (B) { renderBattleBars(); if (B.q) renderQuestionText(B.q); if (!$('hint').hidden) $('hint').textContent = tr('Hint: ', '提示：') + tr(B.q.h, zhOf(B.key).h || B.q.h); }
+  btn.focus();
+});
 function renderBattleBars(){
   const st = stats();
   $('blv').textContent = state.p.lvl; $('bhpt').textContent = `${state.p.hp}/${st.maxhp}`;
   $('bhp').style.width = (state.p.hp/st.maxhp*100) + '%';
   $('bgold').textContent = state.p.gold; $('bpots').textContent = state.p.pots;
-  if (!B.chest && !B.review) { $('flee').textContent = `Run away (${state.esc} left)`; $('flee').disabled = state.esc <= 0; }
+  if (B.chest || B.review) $('flee').textContent = B.review ? tr('Stop review', '结束复习') : tr('Leave it', '放弃');
+  if (!B.chest && !B.review) { $('flee').textContent = tr(`Run away (${state.esc} left)`, `逃跑（还剩 ${state.esc} 次）`); $('flee').disabled = state.esc <= 0; }
   const mh = $('mhp');
   if (B.boss) { mh.className = 'hpb seg'; mh.innerHTML = B.keys.map((_,i)=>`<i class="${i<B.ph?'gone':''}"></i>`).join(''); }
   else if (B.chest) { mh.className = 'hpb'; mh.innerHTML = '<i style="width:100%;background:#ffd23f"></i>'; }
   else if (B.review) { mh.className = 'hpb seg'; mh.innerHTML = B.review.keys.map((_,i)=>`<i class="${i<B.review.i?'gone':''}"></i>`).join(''); }
   else { mh.className = 'hpb'; mh.innerHTML = `<i style="width:${Math.max(0, B.m.hp/B.m.max*100)}%"></i>`; }
-  $('potbtn').textContent = `Potion (${state.p.pots})`;
-  const ins = st.insight; $('hintbtn').textContent = ins ? 'Hint (free)' : `Hint (${HINT_PRICE} gold)`;
+  $('potbtn').textContent = tr(`Potion (${state.p.pots})`, `药水（${state.p.pots}）`);
+  const ins = st.insight; $('hintbtn').textContent = ins ? tr('Hint (free)', '提示（免费）') : tr(`Hint (${HINT_PRICE} gold)`, `提示（${HINT_PRICE} 金币）`);
 }
 function renderCombo(){ $('ccombo').hidden = state.combo < 2; $('ccombo').textContent = `COMBO ×${state.combo}`; }
+// question header, translation, lesson text and labels; safe to call again when the language changes
+function renderAids(q){
+  const st = stats(), aids = [];
+  if (st.skeleton) aids.push(tr('Keyword Scroll: ', '关键字卷轴：') + `<code>${esc(keywordScroll(q))}</code>`);
+  $('aid').innerHTML = aids.join('<br>'); $('aid').hidden = !aids.length;
+  if (st.count) runCode(q, q.a).then(r => { if (B && B.q === q) { const nr = r.values.length, nc = r.columns.length; $('aid').hidden = false; $('aid').innerHTML = (aids.length ? aids.join('<br>') + '<br>' : '') + tr(`Row Counter: the answer has <code>${nr} row${nr===1?'':'s'} × ${nc} column${nc===1?'':'s'}</code>`, `行数计数器：答案有 <code>${nr} 行 × ${nc} 列</code>`); } }).catch(()=>{});
+}
+function renderQuestionText(q){
+  const z = zhOf(B.key), lt = q.t ? (B.key.includes('p') ? null : z) : null;
+  $('qtag').textContent = `${regionName(B.r)}${B.boss ? tr(` · boss phase ${B.ph+1}/${B.keys.length}`, ` · Boss 第 ${B.ph+1}/${B.keys.length} 阶段`) : B.chest ? tr(' · pop quiz', ' · 小测验') : B.review ? tr(` · review ${B.review.i+1}/${B.review.keys.length}`, ` · 复习 ${B.review.i+1}/${B.review.keys.length}`) : ''}${state.solved[B.key] ? tr(' · beaten before', ' · 做过') : tr(' · new pattern', ' · 新题型')}`;
+  $('qtag').className = 'tag' + (B.boss ? ' b' : '');
+  $('qtext').textContent = q.q;
+  $('qzh').textContent = z.q || ''; $('qzh').hidden = langOf() !== 'zh' || !z.q;
+  $('qpat').textContent = q.p ? tr('Interview pattern: ', '面试题型：') + q.p : '';
+  if (q.t) { $('ltitle').textContent = tr('Lesson: ' + q.t, '课程：' + ((lt && lt.t) || q.t)); $('ltext').textContent = tr(q.e, (lt && lt.e) || q.e); }
+  $('codelabel').textContent = isPy(q) ? tr('Your spell (pandas): put the answer in result', '你的咒语（pandas）：把答案赋值给 result') : tr('Your spell (SQL)', '你的咒语（SQL）');
+  renderAids(q);
+  renderTables(q);
+}
 function showQuestion(first){
   const q = getQ(B.key), st = stats();
   B.q = q; B.wrongQ = 0; B.usedAnswer = false;
-  $('qtag').textContent = `${REGIONS[B.r].n}${B.boss ? ` · boss phase ${B.ph+1}/${B.keys.length}` : B.chest ? ' · pop quiz' : B.review ? ` · review ${B.review.i+1}/${B.review.keys.length}` : ''}${state.solved[B.key] ? ' · beaten before' : ' · new pattern'}`;
-  $('qtag').className = 'tag' + (B.boss ? ' b' : '');
-  $('qtext').textContent = q.q;
-  $('qpat').textContent = q.p ? 'Interview pattern: ' + q.p : '';
+  renderQuestionText(q);
   $('lesson').hidden = !q.t;
-  if (q.t) { $('ltitle').textContent = 'Lesson: ' + q.t; $('ltext').textContent = q.e; $('lcode').textContent = q.x; $('lesson').open = !state.solved[B.key]; }
+  if (q.t) { $('lcode').textContent = q.x; $('lesson').open = !state.solved[B.key]; }
   $('hint').hidden = true; $('answer').hidden = true; $('sql').value = ''; $('res').innerHTML = '';
-  $('codelabel').textContent = isPy(q) ? 'Your spell (pandas): put the answer in result' : 'Your spell (SQL)';
   $('sql').placeholder = isPy(q) ? 'result = customers[...]' : 'SELECT ...';
-  const aids = [];
-  if (st.skeleton) aids.push(`Keyword Scroll: <code>${esc(keywordScroll(q))}</code>`);
-  $('aid').innerHTML = aids.join('<br>'); $('aid').hidden = !aids.length;
-  if (st.count) runCode(q, q.a).then(r => { if (B && B.q === q) { $('aid').hidden = false; $('aid').innerHTML = (aids.length ? aids.join('<br>') + '<br>' : '') + `Row Counter: the answer has <code>${r.values.length} row${r.values.length===1?'':'s'} × ${r.columns.length} column${r.columns.length===1?'':'s'}</code>`; } }).catch(()=>{});
-  renderTables(q);
   if (first && q.tt && !B.chest && !B.review) setTimeout(() => { if (B && B.q === q) say(q.tt); }, RM?0:450);
   if (!first && q.tt) say(q.tt);
-  if (isPy(q)) loadPy(pyStep).then(() => { if (B && B.q === q && !$('msg').classList.contains('ok')) msg('info', 'pandas is ready. Every table is a DataFrame with the same name; assign your answer to result.'); }).catch(e => msg('bad', 'Could not load pandas: ' + e.message));
-  else if (first && !$('msg').classList.contains('ok') && !B.chest && !B.review) msg('info', 'Click a table name to see its columns. Test runs are free.');
+  if (isPy(q)) loadPy(pyStep).then(() => { if (B && B.q === q && !$('msg').classList.contains('ok')) msg('info', tr('pandas is ready. Every table is a DataFrame with the same name; assign your answer to result.', 'pandas 准备好了。每张表都是同名的 DataFrame；把答案赋值给 result。')); }).catch(e => msg('bad', tr('Could not load pandas: ', 'pandas 加载失败：') + e.message));
+  else if (first && !$('msg').classList.contains('ok') && !B.chest && !B.review) msg('info', tr('Click a table name to see its columns. Test runs are free.', '点表名可以看它有哪些列。试运行不花钱。'));
   setTimeout(() => $('sql').focus(), 60);
 }
 function renderTables(q){
   if (!SQL) return;
   const db = freshDb(); const t = db.exec("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")[0].values.map(r=>r[0]); db.close();
-  $('tables').innerHTML = (isPy(q) ? 'DataFrames:' : 'Tables:') + t.map(n=>`<button type="button" class="chip" data-t="${esc(n)}">${esc(n)}</button>`).join('');
+  $('tables').innerHTML = (isPy(q) ? 'DataFrames:' : tr('Tables:', '数据表：')) + t.map(n=>`<button type="button" class="chip" data-t="${esc(n)}">${esc(n)}</button>`).join('');
 }
 async function doRun(){
-  const text = $('sql').value.trim(); if (!text) { msg('info','Write some code first.'); return; }
-  try { const r = await runCode(B.q, text); $('res').innerHTML = table(r, 'Test run:'); msg('info','That was a test run. Strike when you think it is right.'); }
-  catch(e) { $('res').innerHTML=''; msg('bad','Error: '+e.message); }
+  const text = $('sql').value.trim(); if (!text) { msg('info', tr('Write some code first.', '先写点代码。')); return; }
+  try { const r = await runCode(B.q, text); $('res').innerHTML = table(r, tr('Test run:', '试运行：')); msg('info', tr('That was a test run. Strike when you think it is right.', '这只是试运行。觉得对了再出招。')); }
+  catch(e) { $('res').innerHTML=''; msg('bad', tr('Error: ', '出错：') + e.message); }
 }
 async function doSubmit(){
   if (!B || B.busy) return;
-  const text = $('sql').value.trim(); if (!text) { msg('info','Write some code before you strike.'); return; }
+  const text = $('sql').value.trim(); if (!text) { msg('info', tr('Write some code before you strike.', '出招前先写点代码。')); return; }
   const q = B.q; let mine, ans; B.busy = true;
-  try { mine = await runCode(q, text); } catch(e) { B.busy = false; $('res').innerHTML=''; msg('bad','Your spell fizzled (error, no damage taken): '+e.message); return; }
-  try { ans = await runCode(q, q.a); } catch(e) { B.busy = false; msg('bad','Could not check the answer: '+e.message); return; }
-  $('res').innerHTML = table(mine, 'Your result:');
+  try { mine = await runCode(q, text); } catch(e) { B.busy = false; $('res').innerHTML=''; msg('bad', tr('Your spell fizzled (error, no damage taken): ', '咒语失效了（代码出错，不扣血）：') + e.message); return; }
+  try { ans = await runCode(q, q.a); } catch(e) { B.busy = false; msg('bad', tr('Could not check the answer: ', '没法检查答案：') + e.message); return; }
+  $('res').innerHTML = table(mine, tr('Your result:', '你的结果：'));
   const [ok, why, wk] = judge(mine, ans, q.o);
   const st = stats();
   const crit = ok && !B.usedAnswer && (B.wrongQ === 0 || (st.pandas && isPy(q)));
@@ -1262,7 +1292,7 @@ async function doSubmit(){
   if (ok) {
     const firstSolve = !state.solved[B.key] && !B.usedAnswer;
     if (!B.usedAnswer) state.solved[B.key] = 1;
-    if (firstSolve) { const x = gainXp(25); toast(`New pattern learned: ${q.p || q.t || 'pattern'} (+${x} XP)`, '#7fd9ff'); }
+    if (firstSolve) { const x = gainXp(25); toast(tr(`New pattern learned: ${q.p || q.t || 'pattern'} (+${x} XP)`, `学会新题型：${q.p || q.t || '题型'}（经验 +${x}）`), '#7fd9ff'); }
     const clean = !B.usedAnswer && B.wrongQ === 0, res = clean ? markRight(B.key) : null;
     if (B.review) { if (clean) { B.review.firstTry++; if (res === 'mastered') B.review.mastered++; } monsterHurt(false); floatText($('bmon'), clean ? 'RIGHT' : 'OK', '', '#b8f04a'); B.busy = false; save(); return reviewNext(); }
     if (st.life) { state.p.hp = Math.min(st.maxhp, state.p.hp + st.life); }
@@ -1277,7 +1307,7 @@ async function doSubmit(){
       if (B.ph < B.keys.length) { await wait(RM?0:650); await nextPhase(); B.busy = false; return; }
     } else {
       B.m.hp -= dmg; renderBattleBars();
-      if (B.m.hp > 0) { await wait(RM?0:500); B.key = pickKey(REGIONS[B.r].pool, B.key); say(pick(['Is that all?!', 'Hah! I am still standing!', 'That tickled.', 'Try THIS one!'])); showQuestion(false); msg('ok', `Hit for ${dmg}! It still has ${Math.ceil(B.m.hp)} HP. Next question.`); B.busy = false; return; }
+      if (B.m.hp > 0) { await wait(RM?0:500); B.key = pickKey(REGIONS[B.r].pool, B.key); say(pick(['Is that all?!', 'Hah! I am still standing!', 'That tickled.', 'Try THIS one!'])); showQuestion(false); msg('ok', tr(`Hit for ${dmg}! It still has ${Math.ceil(B.m.hp)} HP. Next question.`, `造成 ${dmg} 点伤害！它还剩 ${Math.ceil(B.m.hp)} 血。下一题。`)); B.busy = false; return; }
     }
     say(DEFEAT[B.kind], 1600); await wait(RM?0:600); burst(B.color);
     await anim($('bmon'), [{transform:'translateY(0) scale(1)', opacity:1},{transform:'translateY(30px) scale(.6)', opacity:0}], {duration:650, fill:'forwards'});
@@ -1286,10 +1316,10 @@ async function doSubmit(){
     B.wrongQ++; B.misses++; state.combo = 0; renderCombo();
     if (B.wrongQ === 1) markWrong(B.key);
     floatText($('bmon'), 'MISS', '', '#9db5ae');
-    if (B.chest || B.review) { B.busy = false; msg('bad', why + (B.review ? ' No damage in review: try again.' : ' The block does not fight back: try again.')); if (B.wrongQ >= 3) $('answer').hidden = false; save(); return; }
+    if (B.chest || B.review) { B.busy = false; msg('bad', why + (B.review ? tr(' No damage in review: try again.', ' 复习时不扣血：再试一次。') : tr(' The block does not fight back: try again.', ' 方块不会还手：再试一次。'))); if (B.wrongQ >= 3) $('answer').hidden = false; save(); return; }
     say(quip(wk), 3000); await wait(RM?0:250);
-    if (st.wind && !B.wind) { B.wind = true; B.busy = false; msg('bad', why + ' Second Wind blocked the hit!'); if (B.wrongQ >= 3) $('answer').hidden = false; return; }
-    if (st.dodge && Math.random()*100 < st.dodge) { B.busy = false; floatText($('bhero'), 'DODGE', '', '#7fd9ff'); msg('bad', why + ' You dodged its attack!'); return; }
+    if (st.wind && !B.wind) { B.wind = true; B.busy = false; msg('bad', why + tr(' Second Wind blocked the hit!', ' 「第二口气」挡住了这一击！')); if (B.wrongQ >= 3) $('answer').hidden = false; return; }
+    if (st.dodge && Math.random()*100 < st.dodge) { B.busy = false; floatText($('bhero'), 'DODGE', '', '#7fd9ff'); msg('bad', why + tr(' You dodged its attack!', ' 你躲开了它的攻击！')); return; }
     await monsterAttack(B.kind, B.ph + (B.boss ? 1 : 0));
     const raw = (MON_DMG_BASE + MON_DMG_PER_LV*REGIONS[B.r].lv) * (B.m.elite ? 1.3 : B.boss ? 1.5 + B.ph*.15 : 1);
     const dmg = Math.max(Math.round(raw*.3), Math.round(raw - st.armor));
@@ -1309,7 +1339,7 @@ async function nextPhase(){
   await anim($('bmon'), [{transform:'scale(1)'},{transform:'scale(1.15)', offset:.5},{transform:'scale(1)'}], {duration:500});
   B.color = shadeHex(B.m.def[2], -.18*B.ph); $('bmon').innerHTML = monSvg(B.kind, B.color, true); $('bmon').style.width = (44 + B.ph*5) + '%';
   B.key = B.keys[B.ph]; showQuestion(false);
-  msg('info', `Phase ${B.ph+1} of ${B.keys.length}! The boss changes its attack. New question above.`);
+  msg('info', tr(`Phase ${B.ph+1} of ${B.keys.length}! The boss changes its attack. New question above.`, `第 ${B.ph+1}/${B.keys.length} 阶段！Boss 换了攻击方式。新题目在上面。`));
 }
 function victory(){
   const R = REGIONS[B.r], il = R.lv, firstTry = B.misses === 0;
@@ -1330,26 +1360,27 @@ function victory(){
   const comboMult = 1 + Math.min(state.combo, 10) * .05;
   xp = gainXp(Math.round(xp * comboMult)); gainGold(gold);
   loot.forEach((it, i) => spawnDrop(at.x + (i - loot.length/2)*10, at.y, it));
-  $('vtitle').textContent = B.chest ? 'Quiz solved!' : B.boss ? 'Boss defeated!' : 'Victory!';
-  $('vtext').textContent = `+${xp} XP, +${gold} gold${state.combo > 1 ? ` · combo ×${state.combo}` : ''}${firstTry ? '' : ' · strike right first time to build your combo'}.` + (loot.length ? ' Dropped on the ground:' : '');
-  $('vloot').innerHTML = loot.map(it => it.pot ? '<li style="color:#ff8a8a">Potion</li>' : `<li class="r${it.r}">${esc(it.n)} <span style="color:var(--mut);font-weight:400">(${RAR[it.r]} ${it.t})</span></li>`).join('');
-  $('vict').hidden = false; $('bacts').hidden = true; $('sql').disabled = true; msg('ok', loot.length ? 'Done! Walk over the loot to pick it up.' : 'Done! No loot this time.');
+  $('vtitle').textContent = B.chest ? tr('Quiz solved!', '小测验通过！') : B.boss ? tr('Boss defeated!', '打败了 Boss！') : tr('Victory!', '胜利！');
+  $('vtext').textContent = tr(`+${xp} XP, +${gold} gold${state.combo > 1 ? ` · combo ×${state.combo}` : ''}${firstTry ? '' : ' · strike right first time to build your combo'}.` + (loot.length ? ' Dropped on the ground:' : ''),
+    `经验 +${xp}，金币 +${gold}${state.combo > 1 ? ` · 连击 ×${state.combo}` : ''}${firstTry ? '' : ' · 第一次就答对才能累积连击'}。` + (loot.length ? '掉在地上的东西：' : ''));
+  $('vloot').innerHTML = loot.map(it => it.pot ? `<li style="color:#ff8a8a">${tr('Potion', '药水')}</li>` : `<li class="r${it.r}">${esc(it.n)} <span style="color:var(--mut);font-weight:400">(${tr(RAR[it.r] + ' ' + it.t, I18N.zh.rar[it.r] + ({weapon:'武器', helm:'头盔', armor:'护甲', boots:'靴子', charm:'护符'}[it.t] || it.t))})</span></li>`).join('');
+  $('vict').hidden = false; $('bacts').hidden = true; $('sql').disabled = true; msg('ok', loot.length ? tr('Done! Walk over the loot to pick it up.', '搞定！走过去就能捡起掉落的东西。') : tr('Done! No loot this time.', '搞定！这次没有掉落。'));
   renderBattleBars(); hudDirty = true; save();
   $('vgo').focus();
 }
 function closeBattle(){ $('battle').classList.remove('show'); $('bubble').hidden = true; hudDirty = true; }
 $('vgo').onclick = () => { closeBattle(); B = null; P.inv = .6; };
-$('flee').onclick = () => { if (B && B.busy) return; if (B && B.m) { if (state.esc <= 0) { msg('bad', 'No run-aways left! Win this fight, or rest at a campfire to get 5 back.'); return; } state.esc--; toast(`You ran away. ${state.esc} run-away${state.esc===1?'':'s'} left (a campfire restores them).`, '#7fd9ff'); B.m.stun = 2.5; } P.inv = 2.5; P.vx = 0; P.vy = -200; closeBattle(); B = null; save(); };
+$('flee').onclick = () => { if (B && B.busy) return; if (B && B.m) { if (state.esc <= 0) { msg('bad', tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); return; } state.esc--; toast(tr(`You ran away. ${state.esc} run-away${state.esc===1?'':'s'} left (a campfire restores them).`, `你逃跑了。还剩 ${state.esc} 次（营火可以恢复）。`), '#7fd9ff'); B.m.stun = 2.5; } P.inv = 2.5; P.vx = 0; P.vy = -200; closeBattle(); B = null; save(); };
 $('run').onclick = doRun; $('submit').onclick = doSubmit;
 $('hintbtn').onclick = () => {
   if (!B) return; const st = stats();
-  if (!st.insight && !B.hinted) { if (state.p.gold < HINT_PRICE) { msg('bad', `A hint costs ${HINT_PRICE} gold and you do not have enough. Gear with Insight makes hints free.`); return; } state.p.gold -= HINT_PRICE; hudDirty = true; }
-  B.hinted = true; renderBattleBars(); $('hint').hidden = false; $('hint').textContent = 'Hint: ' + B.q.h;
+  if (!st.insight && !B.hinted) { if (state.p.gold < HINT_PRICE) { msg('bad', tr(`A hint costs ${HINT_PRICE} gold and you do not have enough. Gear with Insight makes hints free.`, `提示要 ${HINT_PRICE} 金币，你的不够。带「洞察」词缀的装备可以免费看提示。`)); return; } state.p.gold -= HINT_PRICE; hudDirty = true; }
+  B.hinted = true; renderBattleBars(); $('hint').hidden = false; $('hint').textContent = tr('Hint: ', '提示：') + tr(B.q.h, zhOf(B.key).h || B.q.h);
 };
 $('potbtn').onclick = () => { if (drinkPotion()) { renderBattleBars(); floatText($('bhero'), '+HP', '', '#b8f04a'); } };
-$('answer').onclick = () => { $('sql').value = B.q.a; if (!state.wrong[B.key] || state.wrong[B.key].ok) markWrong(B.key); B.usedAnswer = true; msg('info','Here is one reference solution. Read it, make sure you understand it, then strike. (It will not count as learned yet.)'); };
+$('answer').onclick = () => { $('sql').value = B.q.a; if (!state.wrong[B.key] || state.wrong[B.key].ok) markWrong(B.key); B.usedAnswer = true; msg('info', tr('Here is one reference solution. Read it, make sure you understand it, then strike. (It will not count as learned yet.)', '这是一个参考答案。读一遍、确认看懂了再出招。（这次不算学会。）')); };
 $('trybtn').onclick = () => { $('sql').value = B.q.x; doRun(); };
-$('tables').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || !SQL) return; const r = runSql(`SELECT * FROM ${b.dataset.t} LIMIT 8`); $('res').innerHTML = table(r, `${b.dataset.t} (first 8 rows):`); msg('info', `${b.dataset.t} columns: ${r.columns.join(', ')}`); });
+$('tables').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || !SQL) return; const r = runSql(`SELECT * FROM ${b.dataset.t} LIMIT 8`); $('res').innerHTML = table(r, tr(`${b.dataset.t} (first 8 rows):`, `${b.dataset.t}（前 8 行）：`)); msg('info', tr(`${b.dataset.t} columns: `, `${b.dataset.t} 的列：`) + r.columns.join(', ')); });
 $('sql').addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSubmit(); }
   if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const t=e.target, s=t.selectionStart; t.setRangeText('    ', s, t.selectionEnd, 'end'); }

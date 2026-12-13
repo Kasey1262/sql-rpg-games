@@ -147,6 +147,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .chip{background:var(--panel2);border:2px solid var(--line);border-radius:6px;padding:4px 10px;font:500 14px "JetBrains Mono",monospace;min-height:38px}
 .chip:hover{border-color:var(--sky)}
 label.lab{font:13px Silkscreen,monospace;color:var(--mut)}
+.labrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.blang{margin:0}
+.blang button{min-height:30px;padding:0 10px;font-size:12px}
+.qzh{margin:4px 0 6px;color:var(--mut);font-size:15px;line-height:1.5}
+#battle:lang(zh) .msg,#battle:lang(zh) .hint,#battle:lang(zh) .lesson p{line-height:1.6}
 textarea{width:100%;min-height:170px;resize:vertical;background:#0a1211;color:#e9fbe0;border:2px solid var(--line);border-radius:10px;padding:12px 14px;font:16px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;tab-size:2}
 textarea:focus{outline:none;border-color:var(--xp)}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
