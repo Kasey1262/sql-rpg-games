@@ -1299,7 +1299,7 @@ function render(){
   // player
   const fr = !P.ground ? 'j' : Math.abs(P.vx) > 20 ? (Math.floor(P.anim/10) % 2 ? 'w1' : 'w2') : 'idle';
   const img = heroSprite(fr);
-  if (!(P.inv > 0 && Math.floor(now*16) % 2)) { ctx.save(); ctx.translate(Math.round(P.x + P.w/2), Math.round(P.y + P.h + 1)); ctx.scale(P.face, 1); if (P.hurt > 0) ctx.filter = 'brightness(2)'; ctx.drawImage(img, -8, -16); ctx.restore(); }
+  { ctx.save(); ctx.translate(Math.round(P.x + P.w/2), Math.round(P.y + P.h + 1)); ctx.scale(P.face, 1); if (P.hurt > 0) ctx.filter = 'brightness(2)'; if (P.inv > 0) ctx.globalAlpha = .45; ctx.drawImage(img, -8, -16); ctx.restore(); } // half see-through while invincible
   for (const p of parts) { ctx.globalAlpha = p.life/p.max; ctx.fillStyle = p.color; ctx.fillRect(p.x, p.y, p.s, p.s); } ctx.globalAlpha = 1;
   ctx.font = '8px Silkscreen, monospace';
   for (const f of floats) { ctx.globalAlpha = Math.min(1, f.life*2); ctx.fillStyle = '#000'; ctx.fillText(f.text, f.x+5.5, f.y+.5); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x+5, f.y); } ctx.globalAlpha = 1;
