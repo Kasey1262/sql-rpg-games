@@ -190,6 +190,30 @@ td.num{text-align:right}
 .k-dragon .wl{transform-box:fill-box;transform-origin:100% 80%;animation:flapl .8s ease-in-out infinite}
 .k-dragon .wr{transform-box:fill-box;transform-origin:0% 80%;animation:flapr .8s ease-in-out infinite}
 .k-golem .glow,.orb,.flametip{animation:glow 1.6s ease-in-out infinite}
+.k-bat .b,.k-eye .b,.k-imp .b{animation:float 1.4s ease-in-out infinite}
+.k-eye .b{animation-duration:2.6s}
+.k-bat .wl,.k-imp .wl{transform-box:fill-box;transform-origin:100% 50%;animation:flapl .35s ease-in-out infinite}
+.k-bat .wr,.k-imp .wr{transform-box:fill-box;transform-origin:0% 50%;animation:flapr .35s ease-in-out infinite}
+.k-imp .wl,.k-imp .wr{animation-duration:.6s}
+.k-shroom .b{transform-box:fill-box;transform-origin:50% 100%;animation:squish 1.8s ease-in-out infinite}
+.k-spider .b{animation:bob .5s ease-in-out infinite}
+.k-spider .legs{transform-box:fill-box;transform-origin:50% 0;animation:legs .5s ease-in-out infinite}
+.k-eye .iris{animation:look 4s ease-in-out infinite}
+.k-eye .legs{transform-box:fill-box;transform-origin:50% 0;animation:sway 1.6s ease-in-out infinite}
+.k-imp .glow{animation:glow .8s ease-in-out infinite}
+@keyframes legs{50%{transform:scaleY(.9)}}
+@keyframes look{0%,100%{transform:translate(0,0)}30%{transform:translate(8px,-2px)}60%{transform:translate(-4px,3px)}}
+.scene .cloud{animation:drift 30s linear infinite}
+.scene .tw{animation:twinkle 3s ease-in-out infinite}
+.scene .rise{animation:rise 6s linear infinite}
+.scene .wander{animation:wander 6s ease-in-out infinite}
+.scene .fog{animation:fogs 14s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translateX(-60px)}to{transform:translateX(60px)}}
+@keyframes twinkle{50%{opacity:.25}}
+@keyframes rise{from{transform:translateY(20px);opacity:0}20%{opacity:1}to{transform:translateY(-70px);opacity:0}}
+@keyframes wander{0%,100%{transform:translate(0,0);opacity:.3}25%{transform:translate(10px,-8px);opacity:1}50%{transform:translate(-6px,-14px);opacity:.6}75%{transform:translate(-12px,-4px);opacity:1}}
+@keyframes fogs{from{transform:translateX(-40px)}to{transform:translateX(40px)}}
+@media (prefers-reduced-motion:reduce){.scene .cloud,.scene .tw,.scene .rise,.scene .wander,.scene .fog,.k-bat *,.k-eye *,.k-imp *,.k-shroom *,.k-spider *{animation:none!important}}
 .hero .hbd{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 2.4s ease-in-out infinite}
 .hero .cape{transform-box:fill-box;transform-origin:85% 0;animation:cape 1.8s ease-in-out infinite}
 @keyframes squish{50%{transform:scale(1.08,.9)}}
