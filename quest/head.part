@@ -61,6 +61,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .istart{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
 .istart .btn.go{font:700 16px Silkscreen,Inter,sans-serif;min-height:52px;padding:0 22px}
 .istart small{color:var(--mut)}
+.ilink{background:none;border:0;padding:6px 2px;color:var(--mut);font:600 13px Inter,sans-serif;text-decoration:underline;text-underline-offset:3px;cursor:pointer;margin-left:auto}
+.ilink:hover{color:var(--ink)}
+.iconfirm{margin-top:12px;border:2px solid var(--hp);border-radius:10px;background:rgba(255,90,78,.08);padding:10px 12px}
+.iconfirm p{margin:0 0 8px;color:var(--ink);font-size:14px}
+.iconfirm div{display:flex;gap:8px;flex-wrap:wrap}
+.btn.danger{background:var(--hp);border-color:var(--hp);color:#2a0805}
 .iscene{position:relative;aspect-ratio:16/10;border:2px solid var(--line);border-radius:12px;overflow:hidden;background:linear-gradient(#79c6ea,#d9f1f7 70%);box-shadow:0 10px 40px rgba(0,0,0,.35)}
 .iscene .hill{position:absolute;left:-10%;right:-10%;bottom:14%;height:46%;background:#9ad485;border-radius:50% 50% 0 0}
 .iscene .grnd{position:absolute;left:0;right:0;bottom:0;height:18%;background:linear-gradient(#62c24c 0 22%,#a06e3e 22%)}
@@ -218,6 +224,9 @@ td.num{text-align:right}
 .jr h3 small{font:400 12px Silkscreen,monospace;color:var(--gold)}
 .jr ul{margin:6px 0 0;padding-left:18px;font-size:14px;columns:2;column-gap:24px}
 .jr li.no{color:#5c736d}
+.jr.mb{border-color:#7a5a9a;background:linear-gradient(180deg,rgba(159,180,216,.12),var(--panel))}
+.jr .mbn{color:var(--mut);font-size:12px;margin-left:4px}
+.jr .mbtip{font-size:13px;margin:8px 0 0}
 .menu{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .menu .btn{text-align:left}
 @media(max-width:860px){.bgrid,.inv{grid-template-columns:minmax(0,1fr)}.jr ul{columns:1}}

@@ -28,7 +28,7 @@
         <div class="arena" id="arena">
           <svg class="scene" id="scene" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
           <div class="hud">
-            <div><span class="px">YOU LV<b id="blv">1</b> <span id="bhpt"></span> <span class="gold">● <b id="bgold">0</b></span> <span style="color:#ff8a8a">✚ <b id="bpots">0</b></span></span><div class="hpb"><i id="bhp" style="width:100%"></i></div></div>
+            <div><span class="px">LV<b id="blv">1</b> <span id="bhpt"></span> <span class="gold">● <b id="bgold">0</b></span> <span style="color:#ff8a8a">✚ <b id="bpots">0</b></span></span><div class="hpb"><i id="bhp" style="width:100%"></i></div></div>
             <div style="text-align:right"><span id="mname" class="px"></span><div class="hpb" id="mhp"></div></div>
           </div>
           <div class="ccombo" id="ccombo" hidden></div>
@@ -307,16 +307,16 @@ const MAIN = {atk:'Attack', hp:'Max HP', armor:'Armor', speed:'Run speed %'};
 const KEY = 'query-quest-v1';
 function newState(){
   return {v:1, p:{x:0, y:0, hp:0, lvl:1, xp:0, gold:START_GOLD, pots:START_POTS}, cp:0, cps:[0], eq:{weapon:{t:'weapon',b:'sword',r:0,il:1,s:{atk:6},n:'Rusty Sword'}, armor:{t:'armor',b:'tunic',r:0,il:1,s:{armor:1,hp:6},n:'Tunic'}},
-    bag:[], solved:{}, boss:{}, down:{}, used:[], esc:5, drops:[], combo:0, best:0, tut:0, seen:{}};
+    bag:[], solved:{}, boss:{}, down:{}, used:[], esc:5, drops:[], combo:0, best:0, tut:0, seen:{}, wrong:{}, resetAt:0};
 }
 function fixState(s){
   if (!s || typeof s !== 'object' || s.v !== 1) return null;
   const n = newState();
-  return Object.assign(n, s, {p:Object.assign(n.p, s.p||{}), eq:s.eq||n.eq, bag:Array.isArray(s.bag)?s.bag:[], used:Array.isArray(s.used)?s.used:[], esc: typeof s.esc === 'number' ? s.esc : 5, drops:Array.isArray(s.drops)?s.drops:[]});
+  return Object.assign(n, s, {p:Object.assign(n.p, s.p||{}), eq:s.eq||n.eq, bag:Array.isArray(s.bag)?s.bag:[], used:Array.isArray(s.used)?s.used:[], esc: typeof s.esc === 'number' ? s.esc : 5, wrong: s.wrong && typeof s.wrong === 'object' ? s.wrong : {}, drops:Array.isArray(s.drops)?s.drops:[]});
 }
 let state = newState();
 try { state = fixState(JSON.parse($('st').textContent)) || state; } catch(e) {}
-try { const ls = fixState(JSON.parse(localStorage.getItem(KEY)||'null')); if (ls && (ls.p.xp + ls.p.lvl*1e4) > (state.p.xp + state.p.lvl*1e4)) state = ls; } catch(e) {}
+try { const ls = fixState(JSON.parse(localStorage.getItem(KEY)||'null')); if (ls && ((ls.resetAt||0) > (state.resetAt||0) || ((ls.resetAt||0) === (state.resetAt||0) && (ls.p.xp + ls.p.lvl*1e4) > (state.p.xp + state.p.lvl*1e4)))) state = ls; } catch(e) {}
 const hot = window.claude && window.claude.hot;
 if (hot && hot.data) state = fixState(hot.data) || state;
 if (hot && hot.snapshot) hot.snapshot(() => state);
@@ -325,11 +325,21 @@ function save(){
   try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
   if (!art) return;
   clearTimeout(saveT);
-  saveT = setTimeout(async () => {
-    const json = JSON.stringify(state).replace(/</g,'\\u003c');
-    const html = SRC.replace(/(<script type="application\/json" id="st">)[\s\S]*?(<\/script>)/, (m,a,b)=>a+json+b);
-    try { await art.publish(html); } catch(e) {}
-  }, 1500);
+  saveT = setTimeout(publishNow, 1500);
+}
+async function publishNow(){
+  if (!art) return false;
+  const json = JSON.stringify(state).replace(/</g,'\\u003c');
+  const html = SRC.replace(/(<script type="application\/json" id="st">)[\s\S]*?(<\/script>)/, (m,a,b)=>a+json+b);
+  try { await art.publish(html); return true; } catch(e) { return false; }
+}
+// erase everything and start over; the language choice is kept
+async function resetGame(){
+  const lang = state.lang;
+  state = newState(); state.seed = MAP_SEED; state.resetAt = Date.now(); if (lang) state.lang = lang;
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
+  clearTimeout(saveT); await publishNow();
+  location.reload();
 }
 // a save made on another map: forget positions and opened Q-blocks, keep everything else
 const mapChanged = state.seed !== MAP_SEED && (state.seed !== undefined || !!state.p.x);
@@ -898,7 +908,8 @@ const I18N = {
     battle: [`<b>Test run</b> is free. A wrong <b>Strike</b> gets you hit.`, `First-try answers <b>crit</b>; streaks build a <b>combo</b>.`, `Hint ${HINT_PRICE} gold · Run away 5 times per campfire.`],
     loot: "Some gear shows the answer's keywords or row count. Each boss drops a legendary the first time.",
     camp: ['Heal, save your spot and refill run-aways.', `<kbd>E</kbd>: rest, buy potions (${POTION_PRICE} gold), fast travel.`],
-    rar: RAR
+    rar: RAR,
+    newGame: 'New game', confirm: 'This erases your level, gear, gold and progress. There is no undo.', erase: 'Erase and start over', cancel: 'Cancel', erasing: 'Starting over…'
   },
   zh: {
     tag: '一款像素横版闯关游戏：每一次攻击，都是一条真实的 SQL 或 pandas 查询。',
@@ -913,7 +924,8 @@ const I18N = {
     battle: [`<b>Test run</b>（试运行）免费；<b>Strike</b>（出招）答错会挨打。`, `第一次就答对会<b>暴击</b>，连续答对累积<b>连击</b>。`, `提示 ${HINT_PRICE} 金币 · 每次到营火前最多逃跑 5 次。`],
     loot: '有些装备会提示答案的关键字或行数。每个 Boss 第一次被打败必掉一件传说装备。',
     camp: ['回满血、记录复活点、恢复逃跑次数。', `按 <kbd>E</kbd>：休息、买药水（${POTION_PRICE} 金币）、传送。`],
-    rar: ['普通', '魔法', '稀有', '传说']
+    rar: ['普通', '魔法', '稀有', '传说'],
+    newGame: '新游戏', confirm: '这会清空你的等级、装备、金币和全部进度，无法撤销。', erase: '清空并重新开始', cancel: '取消', erasing: '正在重新开始…'
   }
 };
 const langOf = () => state.lang || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
@@ -935,7 +947,9 @@ function renderIntro(){
       <h1 id="introt">QUERY<br>QUEST</h1>
       <p class="itag">${T.tag}</p>
       <div class="istart"><button class="btn go" type="button" id="introgo">${startLabel}</button>
-        <small>${started ? T.progress(solved, total) : T.enter}</small></div>
+        <small>${started ? T.progress(solved, total) : T.enter}</small>
+        ${started ? `<button class="ilink" type="button" id="introNew">${T.newGame}</button>` : ''}</div>
+      ${started ? `<div class="iconfirm" id="introConfirm" role="alertdialog" aria-labelledby="introConfirmT" hidden><p id="introConfirmT">${T.confirm}</p><div><button class="btn danger" type="button" id="introErase">${T.erase}</button><button class="btn" type="button" id="introCancel">${T.cancel}</button></div></div>` : ''}
     </div>
     <div class="iscene" aria-hidden="true">
       <div class="hill"></div><div class="grnd"></div><div class="beam"></div><div class="qb">Q</div>
@@ -960,6 +974,11 @@ function renderIntro(){
     </div>
   </details>`;
   $('introgo').onclick = () => closeSheet('intro');
+  if (started) {
+    $('introNew').onclick = () => { $('introConfirm').hidden = false; $('introCancel').focus(); };
+    $('introCancel').onclick = () => { $('introConfirm').hidden = true; $('introNew').focus(); };
+    $('introErase').onclick = () => { $('introErase').disabled = true; $('introErase').textContent = T.erasing; resetGame(); };
+  }
   $('introbody').querySelector('.imore').ontoggle = e => { $('intro').dataset.more = e.target.open ? '1' : ''; };
   $('introbody').querySelectorAll('.ilang button').forEach(btn => btn.onclick = () => {
     state.lang = btn.dataset.lang; save(); renderIntro(); $('introbody').querySelector(`.ilang [data-lang="${state.lang}"]`).focus();
@@ -968,6 +987,7 @@ function renderIntro(){
 function openIntro(){ renderIntro(); openSheet('intro'); $('intro').scrollTop = 0; setTimeout(() => $('introgo').focus(), 30); }
 $('campm').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
+  if (a === 'review') { closeSheet('camp'); openReview(); return; }
   if (a === 'close') { closeSheet('camp'); if (!state.tut) { state.tut = 1; save(); } }
   if (a === 'rest') { state.p.hp = stats().maxhp; state.down = {}; spawnAll(); toast('You rest. Monsters and bosses return.', '#b8f04a'); hudDirty = true; save(); closeSheet('camp'); }
   if (a === 'pot') { if (state.p.gold < POTION_PRICE) toast('Not enough gold.', '#ff5a4e'); else if (state.p.pots >= 9) toast('You can carry 9 potions.'); else { state.p.gold -= POTION_PRICE; state.p.pots++; hudDirty = true; save(); toast('Bought a potion.', '#ff8a8a'); hud(); openCamp(state.cp); } }
@@ -977,7 +997,8 @@ function openCamp(i){
   $('campt').textContent = 'Campfire';
   $('camptxt').textContent = `${REGIONS[CPS[i].r].n}. Your HP is restored and progress saved here. Run-aways are back to 5. Resting brings back the monsters (and bosses) so you can farm loot.`;
   const travel = state.cps.filter(k => k !== i).sort((a,b)=>a-b).map(k => `<button class="btn" type="button" data-a="go" data-i="${k}">Travel to ${esc(REGIONS[CPS[k].r].n)} (${CPS[k].x % RW < 20 ? 'entrance' : 'midway'})</button>`).join('');
-  $('campm').innerHTML = `<button class="btn go" type="button" data-a="rest">Rest (monsters return)</button><button class="btn" type="button" data-a="pot">Buy a potion: ${POTION_PRICE} gold (you have ${state.p.gold})</button>${travel}<button class="btn ghost" type="button" data-a="close">Leave</button>`;
+  const nw = Object.keys(state.wrong).length;
+  $('campm').innerHTML = `${nw ? `<button class="btn go" type="button" data-a="review">Review mistakes (${nw} in your mistake book)</button>` : ''}<button class="btn${nw ? '' : ' go'}" type="button" data-a="rest">Rest (monsters return)</button><button class="btn" type="button" data-a="pot">Buy a potion: ${POTION_PRICE} gold (you have ${state.p.gold})</button>${travel}<button class="btn ghost" type="button" data-a="close">Leave</button>`;
   openSheet('camp');
 }
 let selItem = null;
@@ -1013,7 +1034,11 @@ $('detail').addEventListener('click', e => {
 });
 $('salv').onclick = () => { let g = 0; state.bag = state.bag.filter(it => { if (it.r <= 1) { g += itemValue(it); return false; } return true; }); state.p.gold += g; selItem = null; toast(`Salvaged for ${g} gold`, '#ffd23f'); hudDirty = true; save(); renderBag(); };
 function renderJournal(){
-  $('jrl').innerHTML = REGIONS.map((R, r) => {
+  const ws = Object.entries(state.wrong).sort((a, b) => b[1].n - a[1].n);
+  const book = `<div class="jr mb"><h3>Mistake book <small>${ws.length ? ws.length + ' to review' : 'empty'}</small></h3>${ws.length
+    ? `<ul>${ws.map(([k, w]) => { const q = getQ(k); return `<li>${esc(q.p || q.t || 'Pattern')} <span class="mbn">${esc(REGIONS[regionOfKey(k)].n)} · missed ×${w.n} · ${w.ok}/${MASTER_AFTER}</span></li>`; }).join('')}</ul><p class="mbtip">Review them at any campfire (press E). Answer one right on the first try ${MASTER_AFTER} times in a row to master it.</p>`
+    : '<p class="mbtip">Questions you get wrong land here, so you can practise them again at a campfire.</p>'}</div>`;
+  $('jrl').innerHTML = book + REGIONS.map((R, r) => {
     const all = [...R.pool, ...R.bkeys], got = all.filter(k => state.solved[k]).length;
     return `<div class="jr"><h3>${r+1}. ${esc(R.n)} <small>LV ${R.lv} · ${got}/${all.length} · boss ${state.boss[r] ? 'defeated ×' + state.boss[r] : 'alive'}</small></h3><ul>${all.map(k => { const q = getQ(k), s = state.solved[k]; const name = q.p || q.t || 'Pattern'; return `<li class="${s?'':'no'}">${s ? esc(name) + (R.bkeys.includes(k) ? ' (boss)' : '') : '???'}</li>`; }).join('')}</ul></div>`;
   }).join('');
@@ -1108,6 +1133,41 @@ function pickKey(pool, avoid){
   const un = pool.filter(k => !state.solved[k] && k !== avoid), all = pool.filter(k => k !== avoid);
   return pick(un.length ? un : all.length ? all : pool);
 }
+// mistake book: a wrong strike adds the question; two first-try answers later take it out
+const MASTER_AFTER = 2;
+function markWrong(k){ const w = state.wrong[k] || {n:0, ok:0}; w.n++; w.ok = 0; state.wrong[k] = w; }
+function markRight(k){
+  const w = state.wrong[k]; if (!w) return;
+  w.ok++;
+  if (w.ok >= MASTER_AFTER) { delete state.wrong[k]; const q = getQ(k); toast(`Mastered: ${q.p || q.t || 'pattern'}. It leaves your mistake book.`, '#b8f04a'); return 'mastered'; }
+  toast(`Mistake book: ${w.ok}/${MASTER_AFTER} right in a row`, '#7fd9ff');
+}
+const regionOfKey = k => Math.max(0, REGIONS.findIndex(R => R.pool.includes(k) || R.bkeys.includes(k)));
+function openReview(){
+  const keys = Object.entries(state.wrong).sort((a, b) => b[1].n - a[1].n).slice(0, 5).map(e => e[0]);
+  if (!keys.length) return;
+  const r = regionOfKey(keys[0]);
+  B = {m:null, r, kind:'ghost', color:'#9fb4d8', boss:false, ph:0, misses:0, wrongQ:0, wind:false, usedAnswer:false, hinted:false, busy:false, chest:false,
+       review:{keys, i:0, firstTry:0, mastered:0}};
+  B.key = keys[0];
+  setupBattleView(REGIONS[r], 'Memory Ghost · review');
+  msg('info', `Review: ${keys.length} question${keys.length > 1 ? 's' : ''} you got wrong before. Nothing hits back here. Get one right on the first try ${MASTER_AFTER} times to master it.`);
+  showQuestion(true);
+}
+async function reviewNext(){
+  const v = B.review; v.i++;
+  if (v.i < v.keys.length) {
+    B.key = v.keys[v.i]; B.r = regionOfKey(B.key); B.misses = 0; renderBattleBars();
+    await wait(RM?0:500); showQuestion(false); msg('ok', `Next one: ${v.i+1} of ${v.keys.length}.`); return;
+  }
+  const xp = gainXp(v.firstTry * 6 * Math.max(1, state.p.lvl));
+  const left = Object.keys(state.wrong).length;
+  $('vtitle').textContent = 'Review done!';
+  $('vtext').textContent = `${v.firstTry}/${v.keys.length} right on the first try, ${v.mastered} mastered, +${xp} XP. ${left ? `${left} still in your mistake book.` : 'Your mistake book is empty!'}`;
+  $('vloot').innerHTML = '';
+  $('vict').hidden = false; $('bacts').hidden = true; $('sql').disabled = true; msg('ok', 'Come back to any campfire to review again.');
+  renderBattleBars(); hudDirty = true; save(); $('vgo').focus();
+}
 function openBattle(m, stomp){
   const R = REGIONS[m.r];
   B = {m, r:m.r, kind:m.def[1], color:m.def[2], boss:m.boss, ph:0, keys: m.boss ? R.bkeys : null, misses:0, wrongQ:0, wind:false, usedAnswer:false, hinted:false, busy:false, chest:false};
@@ -1132,9 +1192,9 @@ function setupBattleView(R, name){
   for (const id of ['bmon','bhero']) $(id).getAnimations().forEach(a => a.cancel());
   $('bhero').innerHTML = heroSvg();
   $('bmon').innerHTML = monSvg(B.kind, B.color, B.boss);
-  $('bmon').style.width = B.boss ? '44%' : B.chest ? '30%' : '36%';
+  $('bmon').style.width = B.boss ? '44%' : B.chest ? '30%' : B.review ? '32%' : '36%';
   $('mname').textContent = name;
-  $('vict').hidden = true; $('bacts').hidden = false; $('sql').disabled = false; if (B.chest) { $('flee').textContent = 'Leave it'; $('flee').disabled = false; }
+  $('vict').hidden = true; $('bacts').hidden = false; $('sql').disabled = false; if (B.chest || B.review) { $('flee').textContent = B.review ? 'Stop review' : 'Leave it'; $('flee').disabled = false; }
   $('bubble').hidden = true; $('res').innerHTML = ''; msg('', '');
   renderBattleBars(); renderCombo();
   openSheet('battle');
@@ -1145,10 +1205,11 @@ function renderBattleBars(){
   $('blv').textContent = state.p.lvl; $('bhpt').textContent = `${state.p.hp}/${st.maxhp}`;
   $('bhp').style.width = (state.p.hp/st.maxhp*100) + '%';
   $('bgold').textContent = state.p.gold; $('bpots').textContent = state.p.pots;
-  if (!B.chest) { $('flee').textContent = `Run away (${state.esc} left)`; $('flee').disabled = state.esc <= 0; }
+  if (!B.chest && !B.review) { $('flee').textContent = `Run away (${state.esc} left)`; $('flee').disabled = state.esc <= 0; }
   const mh = $('mhp');
   if (B.boss) { mh.className = 'hpb seg'; mh.innerHTML = B.keys.map((_,i)=>`<i class="${i<B.ph?'gone':''}"></i>`).join(''); }
   else if (B.chest) { mh.className = 'hpb'; mh.innerHTML = '<i style="width:100%;background:#ffd23f"></i>'; }
+  else if (B.review) { mh.className = 'hpb seg'; mh.innerHTML = B.review.keys.map((_,i)=>`<i class="${i<B.review.i?'gone':''}"></i>`).join(''); }
   else { mh.className = 'hpb'; mh.innerHTML = `<i style="width:${Math.max(0, B.m.hp/B.m.max*100)}%"></i>`; }
   $('potbtn').textContent = `Potion (${state.p.pots})`;
   const ins = st.insight; $('hintbtn').textContent = ins ? 'Hint (free)' : `Hint (${HINT_PRICE} gold)`;
@@ -1157,7 +1218,7 @@ function renderCombo(){ $('ccombo').hidden = state.combo < 2; $('ccombo').textCo
 function showQuestion(first){
   const q = getQ(B.key), st = stats();
   B.q = q; B.wrongQ = 0; B.usedAnswer = false;
-  $('qtag').textContent = `${REGIONS[B.r].n}${B.boss ? ` · boss phase ${B.ph+1}/${B.keys.length}` : B.chest ? ' · pop quiz' : ''}${state.solved[B.key] ? ' · beaten before' : ' · new pattern'}`;
+  $('qtag').textContent = `${REGIONS[B.r].n}${B.boss ? ` · boss phase ${B.ph+1}/${B.keys.length}` : B.chest ? ' · pop quiz' : B.review ? ` · review ${B.review.i+1}/${B.review.keys.length}` : ''}${state.solved[B.key] ? ' · beaten before' : ' · new pattern'}`;
   $('qtag').className = 'tag' + (B.boss ? ' b' : '');
   $('qtext').textContent = q.q;
   $('qpat').textContent = q.p ? 'Interview pattern: ' + q.p : '';
@@ -1171,10 +1232,10 @@ function showQuestion(first){
   $('aid').innerHTML = aids.join('<br>'); $('aid').hidden = !aids.length;
   if (st.count) runCode(q, q.a).then(r => { if (B && B.q === q) { $('aid').hidden = false; $('aid').innerHTML = (aids.length ? aids.join('<br>') + '<br>' : '') + `Row Counter: the answer has <code>${r.values.length} row${r.values.length===1?'':'s'} × ${r.columns.length} column${r.columns.length===1?'':'s'}</code>`; } }).catch(()=>{});
   renderTables(q);
-  if (first && q.tt && !B.chest) setTimeout(() => { if (B && B.q === q) say(q.tt); }, RM?0:450);
+  if (first && q.tt && !B.chest && !B.review) setTimeout(() => { if (B && B.q === q) say(q.tt); }, RM?0:450);
   if (!first && q.tt) say(q.tt);
   if (isPy(q)) loadPy(pyStep).then(() => { if (B && B.q === q && !$('msg').classList.contains('ok')) msg('info', 'pandas is ready. Every table is a DataFrame with the same name; assign your answer to result.'); }).catch(e => msg('bad', 'Could not load pandas: ' + e.message));
-  else if (first && !$('msg').classList.contains('ok') && !B.chest) msg('info', 'Click a table name to see its columns. Test runs are free.');
+  else if (first && !$('msg').classList.contains('ok') && !B.chest && !B.review) msg('info', 'Click a table name to see its columns. Test runs are free.');
   setTimeout(() => $('sql').focus(), 60);
 }
 function renderTables(q){
@@ -1202,6 +1263,8 @@ async function doSubmit(){
     const firstSolve = !state.solved[B.key] && !B.usedAnswer;
     if (!B.usedAnswer) state.solved[B.key] = 1;
     if (firstSolve) { const x = gainXp(25); toast(`New pattern learned: ${q.p || q.t || 'pattern'} (+${x} XP)`, '#7fd9ff'); }
+    const clean = !B.usedAnswer && B.wrongQ === 0, res = clean ? markRight(B.key) : null;
+    if (B.review) { if (clean) { B.review.firstTry++; if (res === 'mastered') B.review.mastered++; } monsterHurt(false); floatText($('bmon'), clean ? 'RIGHT' : 'OK', '', '#b8f04a'); B.busy = false; save(); return reviewNext(); }
     if (st.life) { state.p.hp = Math.min(st.maxhp, state.p.hp + st.life); }
     if (B.chest) { B.busy = false; return victory(); }
     const combo = 1 + Math.min(state.combo, 10) * .05;
@@ -1221,8 +1284,9 @@ async function doSubmit(){
     B.busy = false; victory();
   } else {
     B.wrongQ++; B.misses++; state.combo = 0; renderCombo();
+    if (B.wrongQ === 1) markWrong(B.key);
     floatText($('bmon'), 'MISS', '', '#9db5ae');
-    if (B.chest) { B.busy = false; msg('bad', why + ' The block does not fight back: try again.'); if (B.wrongQ >= 3) $('answer').hidden = false; return; }
+    if (B.chest || B.review) { B.busy = false; msg('bad', why + (B.review ? ' No damage in review: try again.' : ' The block does not fight back: try again.')); if (B.wrongQ >= 3) $('answer').hidden = false; save(); return; }
     say(quip(wk), 3000); await wait(RM?0:250);
     if (st.wind && !B.wind) { B.wind = true; B.busy = false; msg('bad', why + ' Second Wind blocked the hit!'); if (B.wrongQ >= 3) $('answer').hidden = false; return; }
     if (st.dodge && Math.random()*100 < st.dodge) { B.busy = false; floatText($('bhero'), 'DODGE', '', '#7fd9ff'); msg('bad', why + ' You dodged its attack!'); return; }
@@ -1283,7 +1347,7 @@ $('hintbtn').onclick = () => {
   B.hinted = true; renderBattleBars(); $('hint').hidden = false; $('hint').textContent = 'Hint: ' + B.q.h;
 };
 $('potbtn').onclick = () => { if (drinkPotion()) { renderBattleBars(); floatText($('bhero'), '+HP', '', '#b8f04a'); } };
-$('answer').onclick = () => { $('sql').value = B.q.a; B.usedAnswer = true; msg('info','Here is one reference solution. Read it, make sure you understand it, then strike. (It will not count as learned yet.)'); };
+$('answer').onclick = () => { $('sql').value = B.q.a; if (!state.wrong[B.key] || state.wrong[B.key].ok) markWrong(B.key); B.usedAnswer = true; msg('info','Here is one reference solution. Read it, make sure you understand it, then strike. (It will not count as learned yet.)'); };
 $('trybtn').onclick = () => { $('sql').value = B.q.x; doRun(); };
 $('tables').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || !SQL) return; const r = runSql(`SELECT * FROM ${b.dataset.t} LIMIT 8`); $('res').innerHTML = table(r, `${b.dataset.t} (first 8 rows):`); msg('info', `${b.dataset.t} columns: ${r.columns.join(', ')}`); });
 $('sql').addEventListener('keydown', e => {
@@ -1299,7 +1363,7 @@ if (window.claude && window.claude.use) window.claude.use('artifact').then(a => 
 cam.x = clamp(P.x - VW/2, 0, W*TS - VW); cam.y = clamp(P.y - VH*.66, 0, Math.max(0, H*TS - VH));
 hud(); requestAnimationFrame(frame);
 openIntro();
-window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash};
+window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview};
 }
 </script>
 </body>

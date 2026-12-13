@@ -4,7 +4,7 @@
 
 | 游戏 | 类型 | 入口 |
 |---|---|---|
-| **Query Quest** | 横版像素跳跃 + 刷装备：8 个连续区域、Q 方块、稀有度装备和光柱、多阶段 Boss、营火存档 | `quest/index.html` |
+| **Query Quest** | 横版像素跳跃 + 刷装备：8 个连续区域、Q 方块、稀有度装备和光柱、多阶段 Boss、营火存档、错题本复习 | `quest/index.html` |
 | **Data Dungeon** | 关卡地图打怪：学习区（先讲再打）+ 面试区，连击、多阶段 Boss、换装 | `game/index.html` |
 
 SQL 在浏览器里用 [sql.js](https://sql.js.org) 运行，pandas 用 [Pyodide](https://pyodide.org)（第一次进 pandas 关卡时下载）。
