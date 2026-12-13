@@ -49,6 +49,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* intro / title page */
 #intro{background:radial-gradient(1200px 600px at 50% -10%,#24524a 0%,rgba(5,10,9,.94) 60%)}
 .intro{max-width:1040px;margin:0 auto;padding:8px 4px 40px}
+.ilang{display:flex;justify-content:flex-end;gap:0;margin-bottom:-6px}
+.ilang button{min-height:36px;padding:0 14px;border:2px solid var(--line);background:var(--panel);color:var(--mut);font:700 13px Inter,sans-serif}
+.ilang button:first-child{border-radius:8px 0 0 8px}.ilang button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.ilang button[aria-pressed="true"]{background:var(--xp);border-color:var(--xp);color:#10200a}
+.ilang button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#intro:lang(zh) .isteps b,#intro:lang(zh) .isec h2,#intro:lang(zh) .imore summary,#intro:lang(zh) .iworld b,#intro:lang(zh) .istart .btn.go{font-family:Silkscreen,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;letter-spacing:.04em}
 .ihero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:center;padding:18px 0 8px}
 .ihero h1{margin:0;font:700 clamp(36px,7vw,64px)/1 Silkscreen,monospace;color:var(--xp);text-shadow:4px 4px 0 #10200a;letter-spacing:.02em}
 .ihero .itag{font-size:18px;color:var(--ink);margin:14px 0 6px;max-width:34em}
@@ -1149,69 +1155,88 @@ $('b-jr').onclick = () => toggleSheet('jr'); $('jrx').onclick = () => closeSheet
 $('b-pot').onclick = () => drinkPotion();
 $('b-help').onclick = () => openIntro();
 // ================= intro page =================
-const TOPICS = ['SELECT · WHERE · LIKE', 'NULL · ORDER BY', 'GROUP BY · HAVING', 'pandas', 'JOINs', 'Subqueries · CTEs', 'Dates · LAG', 'Window functions'];
+// intro text in two languages; the toggle is saved in state.lang
+const ZH_REGION = ['新手草原', '过滤森林', '哥布林营地', '熊猫沼泽', '骸骨墓地', '熔岩洞', '钟楼', '巨龙火山'];
+const I18N = {
+  en: {
+    tag: 'A pixel platformer where every attack is a real SQL or pandas query.',
+    start: 'Start adventure', cont: lv => `Continue · LV ${lv}`,
+    progress: (a, b) => `${a}/${b} patterns learned · saves on its own`, enter: 'Press Enter to start',
+    bubble: "Ha! You'll never filter me out!",
+    steps: [['Explore', 'Run, jump, hit Q-blocks.'], ['Fight', 'Answer with a query to strike.'], ['Loot', 'Gear makes you stronger.'], ['Boss', 'Beat it to open the next region.']],
+    topics: ['SELECT · WHERE · LIKE', 'NULL · ORDER BY', 'GROUP BY · HAVING', 'pandas', 'JOINs', 'Subqueries · CTEs', 'Dates · LAG', 'Window functions'],
+    cleared: 'cleared', here: 'you are here', more: 'Controls and rules',
+    hControls: 'CONTROLS', hBattle: 'BATTLES', hLoot: 'LOOT', hCamp: 'CAMPFIRES',
+    keys: ['Run', 'Jump (hold for higher)', 'Campfire', 'Bag · Codex · Potion', 'Back to this page'],
+    battle: [`<b>Test run</b> is free. A wrong <b>Strike</b> gets you hit.`, `First-try answers <b>crit</b>; streaks build a <b>combo</b>.`, `Hint ${HINT_PRICE} gold · Run away 5 times per campfire.`],
+    loot: "Some gear shows the answer's keywords or row count. Each boss drops a legendary the first time.",
+    camp: ['Heal, save your spot and refill run-aways.', `<kbd>E</kbd>: rest, buy potions (${POTION_PRICE} gold), fast travel.`],
+    rar: RAR
+  },
+  zh: {
+    tag: '一款像素横版闯关游戏：每一次攻击，都是一条真实的 SQL 或 pandas 查询。',
+    start: '开始冒险', cont: lv => `继续 · LV ${lv}`,
+    progress: (a, b) => `已学会 ${a}/${b} 个题型 · 自动存档`, enter: '按 Enter 开始',
+    bubble: '哈！你永远筛不掉我！',
+    steps: [['探索', '奔跑、跳跃、顶 Q 方块。'], ['战斗', '写出正确的查询来攻击。'], ['掉落', '装备让你越来越强。'], ['Boss', '打败它，打开下一个区域。']],
+    topics: ['SELECT · WHERE · LIKE', 'NULL · ORDER BY', 'GROUP BY · HAVING', 'pandas', 'JOIN 连接', '子查询 · CTE', '日期 · LAG', '窗口函数'],
+    cleared: '已通关', here: '你在这里', more: '操作和规则',
+    hControls: '操作', hBattle: '战斗', hLoot: '装备', hCamp: '营火',
+    keys: ['移动', '跳（按住跳更高）', '使用营火', '背包 · 图鉴 · 喝药', '回到这个页面'],
+    battle: [`<b>Test run</b>（试运行）免费；<b>Strike</b>（出招）答错会挨打。`, `第一次就答对会<b>暴击</b>，连续答对累积<b>连击</b>。`, `提示 ${HINT_PRICE} 金币 · 每次到营火前最多逃跑 5 次。`],
+    loot: '有些装备会提示答案的关键字或行数。每个 Boss 第一次被打败必掉一件传说装备。',
+    camp: ['回满血、记录复活点、恢复逃跑次数。', `按 <kbd>E</kbd>：休息、买药水（${POTION_PRICE} 金币）、传送。`],
+    rar: ['普通', '魔法', '稀有', '传说']
+  }
+};
+const langOf = () => state.lang || ((navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en');
 function renderIntro(){
+  const lang = langOf(), T = I18N[lang];
   const started = state.tut || Object.keys(state.solved).length > 0;
   const solved = Object.keys(state.solved).length, total = REGIONS.reduce((n, r) => n + r.pool.length + r.bkeys.length, 0);
   const here = Math.max(0, Math.min(REGIONS.length-1, Math.floor(P.x / (RW*TS))));
-  const startLabel = started ? `Continue · LV ${state.p.lvl}` : 'Start adventure';
-  const rar = RAR.map((n, r) => `<div>${itemIcon({t:['weapon','helm','boots','charm'][r], b:['sword','wizard','greaves','amulet'][r], r})}<b style="color:${RCOL[r]}">${n}</b></div>`).join('');
+  const startLabel = started ? T.cont(state.p.lvl) : T.start;
+  const rar = T.rar.map((n, r) => `<div>${itemIcon({t:['weapon','helm','boots','charm'][r], b:['sword','wizard','greaves','amulet'][r], r})}<b style="color:${RCOL[r]}">${n}</b></div>`).join('');
+  const keyRows = ['<kbd>←</kbd><kbd>→</kbd> <kbd>A</kbd><kbd>D</kbd>', '<kbd>Space</kbd>', '<kbd>E</kbd>', '<kbd>I</kbd> <kbd>J</kbd> <kbd>H</kbd>', '<kbd>Esc</kbd>'];
+  $('intro').lang = lang === 'zh' ? 'zh-CN' : 'en';
   $('introbody').innerHTML = `
+  <div class="ilang" role="group" aria-label="Language / 语言">
+    <button type="button" data-lang="zh" aria-pressed="${lang === 'zh'}">中文</button><button type="button" data-lang="en" aria-pressed="${lang === 'en'}">EN</button>
+  </div>
   <div class="ihero">
     <div>
       <h1 id="introt">QUERY<br>QUEST</h1>
-      <p class="itag">A pixel platformer where every attack is a real SQL or pandas query.</p>
+      <p class="itag">${T.tag}</p>
       <div class="istart"><button class="btn go" type="button" id="introgo">${startLabel}</button>
-        <small>${started ? `${solved}/${total} patterns learned · saves on its own` : 'Press Enter to start'}</small></div>
+        <small>${started ? T.progress(solved, total) : T.enter}</small></div>
     </div>
     <div class="iscene" aria-hidden="true">
       <div class="hill"></div><div class="grnd"></div><div class="beam"></div><div class="qb">Q</div>
       <code>SELECT name\nFROM employees\nWHERE salary &gt; 90000</code>
-      <div class="bubble">Ha! You'll never filter me out!</div>
+      <div class="bubble">${esc(T.bubble)}</div>
       <div class="h">${heroSvg()}</div><div class="m">${monSvg('slime', '#6fcf4a', false)}</div>
     </div>
   </div>
 
-  <ol class="isteps">
-    <li><b>1 · Explore</b><span>Run, jump, hit Q-blocks.</span></li>
-    <li><b>2 · Fight</b><span>Answer with a query to strike.</span></li>
-    <li><b>3 · Loot</b><span>Gear makes you stronger.</span></li>
-    <li><b>4 · Boss</b><span>Beat it to open the next region.</span></li>
-  </ol>
+  <ol class="isteps">${T.steps.map(([h, t], i) => `<li><b>${i+1} · ${h}</b><span>${t}</span></li>`).join('')}</ol>
 
-  <div class="iworld">${REGIONS.map((r, i) => `<div class="${state.boss[i] ? 'done' : ''}${i === here && started ? ' here' : ''}" style="border-top-color:${r.liq[1]}"><b>${i+1}. ${esc(r.n)}</b><small>LV ${r.lv}${state.boss[i] ? ' · cleared' : i === here && started ? ' · you are here' : ''}</small><span>${esc(TOPICS[i])}</span></div>`).join('')}</div>
+  <div class="iworld">${REGIONS.map((r, i) => `<div class="${state.boss[i] ? 'done' : ''}${i === here && started ? ' here' : ''}" style="border-top-color:${r.liq[1]}"><b>${i+1}. ${esc(lang === 'zh' ? ZH_REGION[i] : r.n)}</b><small>LV ${r.lv}${state.boss[i] ? ' · ' + T.cleared : i === here && started ? ' · ' + T.here : ''}</small><span>${esc(T.topics[i])}</span></div>`).join('')}</div>
 
-  <details class="imore"><summary>Controls and rules</summary>
+  <details class="imore"${$('intro').dataset.more ? ' open' : ''}><summary>${T.more}</summary>
     <div class="igrid">
-      <section class="isec"><h2>CONTROLS</h2>
-        <table class="ikeys"><tbody>
-          <tr><td><kbd>←</kbd><kbd>→</kbd> <kbd>A</kbd><kbd>D</kbd></td><td>Run</td></tr>
-          <tr><td><kbd>Space</kbd></td><td>Jump (hold for higher)</td></tr>
-          <tr><td><kbd>E</kbd></td><td>Campfire</td></tr>
-          <tr><td><kbd>I</kbd> <kbd>J</kbd> <kbd>H</kbd></td><td>Bag · Codex · Potion</td></tr>
-          <tr><td><kbd>Esc</kbd></td><td>Back to this page</td></tr>
-        </tbody></table>
+      <section class="isec"><h2>${T.hControls}</h2>
+        <table class="ikeys"><tbody>${keyRows.map((k, i) => `<tr><td>${k}</td><td>${T.keys[i]}</td></tr>`).join('')}</tbody></table>
       </section>
-      <section class="isec"><h2>BATTLES</h2>
-        <ul>
-          <li><b>Test run</b> is free. A wrong <b>Strike</b> gets you hit.</li>
-          <li>First-try answers <b>crit</b>; streaks build a <b>combo</b>.</li>
-          <li>Hint ${HINT_PRICE} gold · Run away 5 times per campfire.</li>
-        </ul>
-      </section>
-      <section class="isec"><h2>LOOT</h2>
-        <div class="irar">${rar}</div>
-        <p>Some gear shows the answer's keywords or row count. Each boss drops a legendary the first time.</p>
-      </section>
-      <section class="isec"><h2>CAMPFIRES</h2>
-        <ul>
-          <li>Heal, save your spot and refill run-aways.</li>
-          <li><kbd>E</kbd>: rest, buy potions (${POTION_PRICE} gold), fast travel.</li>
-        </ul>
-      </section>
+      <section class="isec"><h2>${T.hBattle}</h2><ul>${T.battle.map(x => `<li>${x}</li>`).join('')}</ul></section>
+      <section class="isec"><h2>${T.hLoot}</h2><div class="irar">${rar}</div><p>${T.loot}</p></section>
+      <section class="isec"><h2>${T.hCamp}</h2><ul>${T.camp.map(x => `<li>${x}</li>`).join('')}</ul></section>
     </div>
   </details>`;
   $('introgo').onclick = () => closeSheet('intro');
+  $('introbody').querySelector('.imore').ontoggle = e => { $('intro').dataset.more = e.target.open ? '1' : ''; };
+  $('introbody').querySelectorAll('.ilang button').forEach(btn => btn.onclick = () => {
+    state.lang = btn.dataset.lang; save(); renderIntro(); $('introbody').querySelector(`.ilang [data-lang="${state.lang}"]`).focus();
+  });
 }
 function openIntro(){ renderIntro(); openSheet('intro'); $('intro').scrollTop = 0; setTimeout(() => $('introgo').focus(), 30); }
 $('campm').addEventListener('click', e => {

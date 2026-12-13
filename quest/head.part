@@ -49,6 +49,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 /* intro / title page */
 #intro{background:radial-gradient(1200px 600px at 50% -10%,#24524a 0%,rgba(5,10,9,.94) 60%)}
 .intro{max-width:1040px;margin:0 auto;padding:8px 4px 40px}
+.ilang{display:flex;justify-content:flex-end;gap:0;margin-bottom:-6px}
+.ilang button{min-height:36px;padding:0 14px;border:2px solid var(--line);background:var(--panel);color:var(--mut);font:700 13px Inter,sans-serif}
+.ilang button:first-child{border-radius:8px 0 0 8px}.ilang button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.ilang button[aria-pressed="true"]{background:var(--xp);border-color:var(--xp);color:#10200a}
+.ilang button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+#intro:lang(zh) .isteps b,#intro:lang(zh) .isec h2,#intro:lang(zh) .imore summary,#intro:lang(zh) .iworld b,#intro:lang(zh) .istart .btn.go{font-family:Silkscreen,'PingFang SC','Noto Sans SC','Microsoft YaHei',sans-serif;letter-spacing:.04em}
 .ihero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:24px;align-items:center;padding:18px 0 8px}
 .ihero h1{margin:0;font:700 clamp(36px,7vw,64px)/1 Silkscreen,monospace;color:var(--xp);text-shadow:4px 4px 0 #10200a;letter-spacing:.02em}
 .ihero .itag{font-size:18px;color:var(--ink);margin:14px 0 6px;max-width:34em}
