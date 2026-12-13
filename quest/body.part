@@ -186,7 +186,7 @@ const SPAWNS = [], CPS = [], COINS0 = [], BOSSES = [];
         const len = ri(7, 13);
         for (let k = 0; k < len; k++, x++) { col(x, gy); decorate(x, r); }
         if (len >= 7) SPAWNS.push({r, x0:start+1, x1:x-2, gy});
-        if (R() < .6) { const bx = start + ri(1, len-5), n = ri(3,5); for (let k = 0; k < n; k++) tiles[(gy-4)*W + bx+k] = (k===1 || R()<.3) ? QB : BRICK; }
+        if (R() < .6) { const bx = start + ri(1, len-5), n = ri(3,5); for (let k = 0; k < n; k++) tiles[(gy-3)*W + bx+k] = (k===1 || R()<.3) ? QB : BRICK; }
       } else if (kind < .52) { // gap
         const len = ri(2, 3);
         for (let k = 0; k < len; k++, x++) pit(x);
@@ -206,7 +206,7 @@ const SPAWNS = [], CPS = [], COINS0 = [], BOSSES = [];
         const steps = ri(2, 3);
         for (let s = 0; s < steps; s++) { gy = Math.max(12, gy-1); for (let k = 0; k < 2; k++, x++) col(x, gy); }
         const top0 = x; for (let k = 0; k < 4; k++, x++) { col(x, gy); decorate(x, r); }
-        if (R() < .7) tiles[(gy-4)*W + x-2] = QB; else SPAWNS.push({r, x0:top0, x1:x-1, gy});
+        if (R() < .7) tiles[(gy-3)*W + x-2] = QB; else SPAWNS.push({r, x0:top0, x1:x-1, gy});
         for (let s = 0; s < steps; s++) { gy = Math.min(20, gy+1); for (let k = 0; k < 2; k++, x++) col(x, gy); }
       } else { // hill with a monster on top
         const len = ri(8, 12); const top = Math.max(12, gy - 2);
@@ -357,6 +357,8 @@ async function resetGame(){
 const mapChanged = state.seed !== MAP_SEED && (state.seed !== undefined || !!state.p.x);
 if (mapChanged) { state.p.x = 0; state.p.y = 0; state.used = []; }
 state.seed = MAP_SEED;
+// layout 2: block rows sit one tile lower so you can jump on top of them; move old used blocks down with them
+if (state.lay !== 2) { state.used = state.used.map(u => tiles[u] !== QB && tiles[u + W] === QB ? u + W : u); state.lay = 2; }
 for (const u of state.used) tiles[u] = USED;
 function openGates(){ for (const [r,n] of Object.entries(state.boss)) if (n > 0 && +r < REGIONS.length-1) { const x0 = +r*RW; for (let y = 0; y < H; y++) for (const gx of [x0+RW-3, x0+RW-2]) if (tiles[y*W+gx] === GATE) tiles[y*W+gx] = AIR; } }
 openGates();
@@ -1420,7 +1422,7 @@ if (window.claude && window.claude.use) window.claude.use('artifact').then(a => 
 cam.x = clamp(P.x - VW/2, 0, W*TS - VW); cam.y = clamp(P.y - VH*.66, 0, Math.max(0, H*TS - VH));
 applyWorldLang(); hud(); requestAnimationFrame(frame);
 openIntro();
-window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview};
+window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, COINS0, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview};
 }
 </script>
 </body>
