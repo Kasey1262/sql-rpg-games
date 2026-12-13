@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQL RPG Games</title>
+<meta name="description" content="Two free browser games for practising SQL and pandas interview questions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f1a19;--panel:#182826;--line:#2c4a46;--ink:#eaf3ef;--mut:#9db5ae;--xp:#b8f04a;--sky:#7fd9ff;--gold:#ffd23f}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(1100px 560px at 50% -10%,#24524a 0%,var(--bg) 62%);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 56px}
+.top{display:flex;justify-content:flex-end}
+.lang{display:flex}
+.lang button{min-height:36px;padding:0 14px;border:2px solid var(--line);background:var(--panel);color:var(--mut);font:700 13px Inter,sans-serif;cursor:pointer}
+.lang button:first-child{border-radius:8px 0 0 8px}.lang button:last-child{border-radius:0 8px 8px 0;border-left:0}
+.lang button[aria-pressed="true"]{background:var(--xp);border-color:var(--xp);color:#10200a}
+h1{margin:18px 0 0;font:700 clamp(34px,7vw,60px)/1.05 Silkscreen,monospace;color:var(--xp);text-shadow:4px 4px 0 #10200a}
+.lead{max-width:40em;color:var(--mut);margin:14px 0 28px;font-size:17px}
+.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.game{display:flex;flex-direction:column;gap:10px;padding:18px;border:2px solid var(--line);border-radius:14px;background:var(--panel);color:inherit;text-decoration:none;transition:border-color .15s,transform .15s}
+.game:hover{border-color:var(--xp);transform:translateY(-2px)}
+.game:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+.shot{aspect-ratio:16/8;border-radius:10px;border:2px solid rgba(0,0,0,.3);position:relative;overflow:hidden}
+.q .shot{background:linear-gradient(#79c6ea,#d9f1f7 70%)}
+.q .shot i{position:absolute;left:-10%;right:-10%;bottom:16%;height:48%;background:#9ad485;border-radius:50% 50% 0 0}
+.q .shot b{position:absolute;left:0;right:0;bottom:0;height:20%;background:linear-gradient(#62c24c 0 22%,#a06e3e 22%)}
+.q .shot s{position:absolute;left:46%;top:18%;width:10%;aspect-ratio:1;background:var(--gold);border:3px solid #8a6a10;text-decoration:none;display:grid;place-items:center;font:700 16px Silkscreen,monospace;color:#8a6a10}
+.d .shot{background:linear-gradient(160deg,#1f3a2c,#0f1a19)}
+.d .shot span{position:absolute;bottom:14%;width:18%;aspect-ratio:1;border-radius:8px;border:2px solid var(--line);background:#20302d;display:grid;place-items:center;font:700 14px Silkscreen,monospace;color:var(--mut)}
+.d .shot span:nth-child(1){left:8%;border-color:var(--xp);color:var(--xp)}.d .shot span:nth-child(2){left:30%}.d .shot span:nth-child(3){left:52%}.d .shot span:nth-child(4){left:74%}
+.game h2{margin:4px 0 0;font:700 22px Silkscreen,monospace;color:var(--xp)}
+.game p{margin:0;color:var(--mut)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
+.tags span{font-size:12.5px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);color:var(--ink)}
+.play{margin-top:auto;align-self:flex-start;min-height:44px;display:inline-flex;align-items:center;padding:0 18px;border-radius:8px;background:var(--xp);color:#10200a;font:700 14px Silkscreen,Inter,sans-serif}
+footer{margin-top:32px;color:var(--mut);font-size:14px}
+footer a{color:var(--sky)}
+@media(max-width:720px){.games{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.game{transition:none}.game:hover{transform:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><div class="lang" role="group" aria-label="Language / 语言"><button type="button" data-lang="zh">中文</button><button type="button" data-lang="en">EN</button></div></div>
+  <h1>SQL RPG<br>GAMES</h1>
+  <p class="lead" data-en="Two free browser games for practising SQL and pandas. Every attack is a real query, and every monster is a question that comes up in data interviews. Nothing to install." data-zh="两个免费的浏览器小游戏，边玩边练 SQL 和 pandas。每一次攻击都是一条真实的查询，每只怪物都是数据岗面试里常见的题型。不用安装任何东西。"></p>
+  <div class="games">
+    <a class="game q" href="quest/">
+      <div class="shot" aria-hidden="true"><i></i><b></b><s>Q</s></div>
+      <h2>Query Quest</h2>
+      <p data-en="A side-scrolling pixel platformer with loot. Run and jump through 8 regions, hit Q-blocks, collect gear and beat multi-phase bosses." data-zh="像素横版闯关 + 刷装备。在 8 个区域里奔跑跳跃，顶 Q 方块、收集装备、打败多阶段 Boss。"></p>
+      <div class="tags"><span data-en="72 questions" data-zh="72 道题"></span><span>SQL · pandas</span><span data-en="Mistake book" data-zh="错题本"></span><span>中文 / EN</span></div>
+      <span class="play" data-en="Play" data-zh="开始玩"></span>
+    </a>
+    <a class="game d" href="game/">
+      <div class="shot" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div>
+      <h2>Data Dungeon</h2>
+      <p data-en="A level map of monsters. The Learn path teaches each idea with a short lesson before the fight; the Arena is full interview questions." data-zh="关卡地图打怪。学习区每关先讲一个知识点再开打；面试区全是完整的面试题。"></p>
+      <div class="tags"><span data-en="54 questions" data-zh="54 道题"></span><span>SQL · pandas</span><span data-en="Lessons" data-zh="课程讲解"></span></div>
+      <span class="play" data-en="Play" data-zh="开始玩"></span>
+    </a>
+  </div>
+  <footer><span data-en="Progress is saved in your browser. Source code:" data-zh="进度保存在你的浏览器里。源代码："></span> <a href="https://github.com/Kasey1262/sql-rpg-games">github.com/Kasey1262/sql-rpg-games</a></footer>
+</main>
+<script>
+(function(){
+  var KEY = 'sql-rpg-lang';
+  var saved = null; try { saved = localStorage.getItem(KEY); } catch (e) {}
+  function apply(lang){
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    document.querySelectorAll('[data-en]').forEach(function(el){ el.textContent = el.getAttribute('data-' + lang); });
+    document.querySelectorAll('.lang button').forEach(function(b){ b.setAttribute('aria-pressed', String(b.dataset.lang === lang)); });
+  }
+  apply(saved || ((navigator.language || '').toLowerCase().indexOf('zh') === 0 ? 'zh' : 'en'));
+  document.querySelectorAll('.lang button').forEach(function(b){
+    b.addEventListener('click', function(){ try { localStorage.setItem(KEY, b.dataset.lang); } catch (e) {} apply(b.dataset.lang); });
+  });
+})();
+</script>
+</body>
+</html>
