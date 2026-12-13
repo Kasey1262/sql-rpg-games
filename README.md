@@ -50,7 +50,7 @@ game/
   build.py          检查题库并生成 game/index.html
 quest/
   head.part         Query Quest 的 <head> 和 CSS
-  body.part         Query Quest 的页面和全部游戏逻辑（地图生成、物理、战斗、装备）
+  body.part         Query Quest 的页面和全部游戏逻辑（开场介绍页、地图生成、物理、战斗、装备）
   extra.json        只有 Query Quest 用的额外题目
   build.py          区域题库分配（POOLS）、检查，并生成 quest/index.html
 ```

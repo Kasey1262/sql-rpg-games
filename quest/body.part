@@ -95,6 +95,9 @@
   </div>
 </div>
 
+<!-- intro / title page -->
+<div class="sheet" id="intro" role="dialog" aria-modal="true" aria-labelledby="introt"><div class="intro" id="introbody"></div></div>
+
 <!-- camp / help -->
 <div class="sheet" id="camp" role="dialog" aria-modal="true" aria-labelledby="campt">
   <div class="card sm"><h2 id="campt">Campfire</h2><p id="camptxt"></p><div class="menu" id="campm"></div></div>
@@ -494,6 +497,7 @@ addEventListener('keydown', e => {
   if (tag === 'TEXTAREA' || tag === 'INPUT') return;
   const m = modalOpen();
   if (e.code === 'Escape' && m) { closeSheet(m.id); return; }
+  if (m && m.id === 'intro' && e.code === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); closeSheet('intro'); return; }
   if (e.code === 'KeyI') { e.preventDefault(); toggleSheet('bag'); return; }
   if (e.code === 'KeyJ') { e.preventDefault(); toggleSheet('jr'); return; }
   if (m) return;
@@ -870,18 +874,111 @@ function drinkPotion(){
 
 // ================= sheets =================
 function openSheet(id){ document.querySelectorAll('.sheet.show').forEach(s => { if (s.id !== 'battle') s.classList.remove('show'); }); $(id).classList.add('show'); keys.left = keys.right = keys.jump = false; }
-function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', 'No run-aways left! Win this fight, or rest at a campfire to get 5 back.'); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; }
+function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', 'No run-aways left! Win this fight, or rest at a campfire to get 5 back.'); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; if (id === 'intro' && !state.tut) { state.tut = 1; save(); } }
 function toggleSheet(id){ if ($('battle').classList.contains('show')) return; if ($(id).classList.contains('show')) closeSheet(id); else { if (id === 'bag') renderBag(); if (id === 'jr') renderJournal(); openSheet(id); } }
 $('b-bag').onclick = () => toggleSheet('bag'); $('bagx').onclick = () => closeSheet('bag');
 $('b-jr').onclick = () => toggleSheet('jr'); $('jrx').onclick = () => closeSheet('jr');
 $('b-pot').onclick = () => drinkPotion();
-$('b-help').onclick = () => showHelp();
-function showHelp(){
-  $('campt').textContent = 'How to play';
-  $('camptxt').innerHTML = 'Move with <b>← →</b> or <b>A D</b>, jump with <b>Space</b> (hold to jump higher). On a phone use the buttons, or tap where you want to go.<br><br>Touch a monster to fight it: every strike is a real SQL or pandas query. Jump on a monster first for a free hit. Hit <b>Q-blocks</b> from below for coins, potions, gear and pop quizzes.<br><br>Gear drops in four rarities with light beams. Open your bag with <b>I</b>, the codex of interview patterns with <b>J</b>, drink a potion with <b>H</b>. Rest at campfires with <b>E</b>. Each region ends with a boss that guards a gate.';
-  $('campm').innerHTML = '<button class="btn go" type="button" data-a="close">Let\'s go</button>';
-  openSheet('camp');
+$('b-help').onclick = () => openIntro();
+// ================= intro page =================
+const TOPICS = [
+  'SELECT, WHERE, AND / OR, IN, BETWEEN, LIKE',
+  'NULL checks, ORDER BY and classic filter questions',
+  'COUNT, SUM, AVG, GROUP BY, HAVING',
+  'pandas: select, filter, sort, groupby, merge, pivot_table',
+  'JOIN, LEFT JOIN, rows with no match',
+  'Subqueries, CTEs, second highest, per-group comparisons',
+  'Dates, LAG, consecutive rows, gaps between events',
+  'Window functions: RANK, running totals, top N per group'
+];
+function renderIntro(){
+  const st = stats(), started = state.tut || Object.keys(state.solved).length > 0;
+  const R = REGIONS[Math.max(0, Math.min(REGIONS.length-1, Math.floor(P.x / (RW*TS))))];
+  const solved = Object.keys(state.solved).length, total = REGIONS.reduce((n, r) => n + r.pool.length + r.bkeys.length, 0);
+  const startLabel = started ? `Continue · LV ${state.p.lvl}` : 'Start adventure';
+  const rar = RAR.map((n, r) => `<div>${itemIcon({t:['weapon','helm','boots','charm'][r], b:['sword','wizard','greaves','amulet'][r], r})}<b style="color:${RCOL[r]}">${n}</b></div>`).join('');
+  $('introbody').innerHTML = `
+  <div class="ihero">
+    <div>
+      <h1 id="introt">QUERY<br>QUEST</h1>
+      <p class="itag">A side-scrolling pixel adventure where every sword swing is a real SQL or pandas query.</p>
+      <p class="sub">Run and jump across eight regions, from Rookie Meadow to Dragon Volcano. Monsters only take damage from correct queries, the loot gets better as you go, and every monster is a pattern that comes up in data interviews.</p>
+      <div class="istart"><button class="btn go" type="button" id="introgo">${startLabel}</button>
+        <small>${started ? `${esc(R.n)} · ${solved}/${total} patterns learned · progress saves on its own` : 'Press Enter to start · progress saves on its own'}</small></div>
+    </div>
+    <div class="iscene" aria-hidden="true">
+      <div class="hill"></div><div class="grnd"></div><div class="beam"></div><div class="qb">Q</div>
+      <code>SELECT name\nFROM employees\nWHERE salary &gt; 90000</code>
+      <div class="bubble">Ha! You'll never filter me out!</div>
+      <div class="h">${heroSvg()}</div><div class="m">${monSvg('slime', '#6fcf4a', false)}</div>
+    </div>
+  </div>
+
+  <ol class="isteps">
+    <li><b>1 · Explore</b><span>Run, jump over gaps and climb. Collect coins and hit Q-blocks from below.</span></li>
+    <li><b>2 · Fight</b><span>Touch a monster to start a battle. Write the query that answers its question to strike.</span></li>
+    <li><b>3 · Loot</b><span>Defeated monsters drop gear. Better gear hits harder and gives you study aids.</span></li>
+    <li><b>4 · Boss</b><span>Each region ends with a multi-phase boss. Beat it to open the gate to the next region.</span></li>
+  </ol>
+
+  <div class="igrid">
+    <section class="isec"><h2>CONTROLS</h2>
+      <table class="ikeys"><tbody>
+        <tr><td><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd></td><td>Run</td></tr>
+        <tr><td><kbd>Space</kbd> <kbd>W</kbd> <kbd>↑</kbd></td><td>Jump. Hold it to jump higher.</td></tr>
+        <tr><td><kbd>E</kbd></td><td>Use a campfire: rest, shop, fast travel</td></tr>
+        <tr><td><kbd>I</kbd></td><td>Bag: equip, compare and salvage gear</td></tr>
+        <tr><td><kbd>J</kbd></td><td>Codex: every interview pattern you have learned, by region</td></tr>
+        <tr><td><kbd>H</kbd></td><td>Drink a potion</td></tr>
+        <tr><td><kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>Enter</kbd></td><td>Strike in battle</td></tr>
+        <tr><td>Phone</td><td>On-screen buttons, or tap where you want to walk</td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="isec"><h2>BATTLES</h2>
+      <ul>
+        <li><b>Strike</b> checks your query against the answer. Column names do not matter and row order only matters when the question asks for it.</li>
+        <li><b>Test run</b> is free: see your result table before you commit.</li>
+        <li>A wrong strike lets the monster hit you. Tough monsters need several correct queries; each hit brings a new question.</li>
+        <li><b>Critical hit</b> when you are right on the first try. Right answers in a row build a <b>combo</b> for extra damage.</li>
+        <li>Land on a monster's head before the fight for a <b>free first hit</b>.</li>
+        <li><b>Hint</b> costs ${HINT_PRICE} gold. <b>Potions</b> heal you mid-fight. You can <b>run away</b> 5 times, and any campfire gives them back.</li>
+        <li>Every battle shows a short lesson, a sample query and the tables you can use. Click a table name to see its columns.</li>
+      </ul>
+    </section>
+
+    <section class="isec"><h2>LOOT</h2>
+      <div class="irar">${rar}</div>
+      <p>Drops shine with a light beam in their rarity's colour; the rarer, the taller. Walk over loot to pick it up. Gear slots: weapon, helm, armor, boots and charm. Besides Attack, HP and Armor, gear can carry <b>study aids</b>:</p>
+      <ul>
+        <li><b>Keyword Scroll</b>: shows the answer's SQL keywords in order</li>
+        <li><b>Row Counter</b>: shows how many rows and columns the answer has</li>
+        <li><b>Insight</b>: free hints · <b>Second Wind</b>: your first miss does no damage</li>
+        <li>Also: heal on a correct strike, more gold, more XP, better loot, run speed, jump height</li>
+      </ul>
+      <p style="margin-top:10px"><b>${UNIQ.length} legendaries</b>, one is guaranteed the first time you beat each boss:</p>
+      <div class="iuniq">${UNIQ.map(u => `<div><b>${esc(u.n)}</b>${esc(u.lore)}</div>`).join('')}</div>
+    </section>
+
+    <section class="isec"><h2>CAMPFIRES AND SAVING</h2>
+      <ul>
+        <li>Every region has two campfires. Walking past one heals you, sets it as your respawn point and refills your run-aways.</li>
+        <li>Press <b>E</b> there to <b>rest</b> (monsters and bosses come back, so you can farm loot), <b>buy potions</b> for ${POTION_PRICE} gold, or <b>fast travel</b> to any campfire you have found.</li>
+        <li>If you fall in battle you wake at the last campfire and drop ${Math.round(DEATH_GOLD_LOSS*100)}% of your gold. Falling into water or lava costs some HP and puts you back on solid ground.</li>
+        <li>Golden Q-blocks hold a <b>pop quiz</b>: it never hits back, and a right answer pays out rare gear.</li>
+        <li>Your progress saves by itself, in this artifact and in your browser.</li>
+      </ul>
+    </section>
+
+    <section class="isec wide"><h2>THE WORLD · 8 REGIONS</h2>
+      <div class="iworld">${REGIONS.map((r, i) => `<div class="${state.boss[i] ? 'done' : ''}" style="border-top-color:${r.liq[1]}"><b>${i+1}. ${esc(r.n)}</b><small>Recommended LV ${r.lv}${state.boss[i] ? ' · boss defeated' : ''}</small><span>${esc(TOPICS[i])}</span></div>`).join('')}</div>
+      <p style="margin-top:10px">Regions go from left to right. The questions get harder as you go: the first regions teach each idea with a short lesson, later ones are full interview questions.</p>
+    </section>
+  </div>
+  <div class="ifoot"><button class="btn go" type="button" id="introgo2" style="font:700 16px Silkscreen,Inter,sans-serif;min-height:52px;padding:0 26px">${startLabel}</button></div>`;
+  $('introgo').onclick = $('introgo2').onclick = () => closeSheet('intro');
 }
+function openIntro(){ renderIntro(); openSheet('intro'); $('intro').scrollTop = 0; setTimeout(() => $('introgo').focus(), 30); }
 $('campm').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
   if (a === 'close') { closeSheet('camp'); if (!state.tut) { state.tut = 1; save(); } }
@@ -1214,7 +1311,7 @@ else toast('The SQL engine did not load. Check your connection and refresh.', '#
 if (window.claude && window.claude.use) window.claude.use('artifact').then(a => { if (a) art = a; }).catch(()=>{});
 cam.x = clamp(P.x - VW/2, 0, W*TS - VW); cam.y = clamp(P.y - VH*.66, 0, Math.max(0, H*TS - VH));
 hud(); requestAnimationFrame(frame);
-if (!state.tut) showHelp();
+openIntro();
 window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash};
 }
 </script>
