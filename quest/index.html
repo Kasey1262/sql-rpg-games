@@ -21,18 +21,21 @@ body{color:var(--ink);font:16px/1.5 Inter,"PingFang SC","Noto Sans SC","Microsof
 button{font:inherit;color:inherit;cursor:pointer}
 .px{font-family:Silkscreen,Inter,monospace;letter-spacing:.02em}
 #world{position:fixed;inset:0;width:100vw;height:100vh;display:block;image-rendering:pixelated;touch-action:none}
-.hudl{position:fixed;left:12px;top:12px;z-index:3;background:rgba(8,14,13,.82);border:2px solid var(--line);border-radius:8px;padding:8px 10px;min-width:210px;font-size:13px}
+.hudl{position:fixed;left:12px;top:12px;z-index:3;background:rgba(8,14,13,.82);border:2px solid var(--line);border-radius:8px;padding:8px 10px;width:250px;font-size:13px}
 .hudl .row{display:flex;gap:10px;align-items:center;justify-content:space-between}
 .bar2{height:10px;background:#2a1715;border-radius:2px;overflow:hidden;margin:3px 0 5px;border:1px solid #000}
 .bar2 i{display:block;height:100%;background:var(--hp);transition:width .3s}
 .bar2.xp{height:6px;background:#17260f}.bar2.xp i{background:var(--xp)}
 .gold{color:var(--gold)}
-.hudr{position:fixed;right:12px;top:12px;z-index:3;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:60vw}
-.hb{min-height:42px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:rgba(8,14,13,.85);font:700 13px Silkscreen,monospace}
+.hudr{position:fixed;right:12px;top:12px;z-index:3;display:flex;gap:8px}
+.hb{min-height:42px;padding:0 12px;white-space:nowrap;border-radius:8px;border:2px solid var(--line);background:rgba(8,14,13,.85);font:700 13px Silkscreen,monospace}
 .hb:hover{border-color:var(--sky)}
 .hb kbd{font:inherit;color:var(--mut);margin-left:4px}
-#mini{position:fixed;left:50%;transform:translateX(-50%);top:12px;z-index:3;border:2px solid var(--line);border-radius:6px;background:rgba(8,14,13,.85);image-rendering:pixelated}
-.region{position:fixed;left:50%;top:22%;transform:translateX(-50%);z-index:3;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;text-shadow:3px 3px 0 #000}
+#mini{display:block;width:100%;height:20px;margin-top:8px;border-top:1px solid var(--line);padding-top:4px;box-sizing:content-box;image-rendering:pixelated}
+/* narrower screens: drop key hints, then put the buttons in their own row above the status card */
+@media(max-width:900px){.hb kbd{display:none}.hb{padding:0 10px}}
+@media(max-width:640px){.hudr{left:8px;right:8px;top:8px}.hb{flex:1;min-height:38px;padding:0 4px;font-size:12px}.hudl{top:54px;left:8px;width:min(250px,calc(100vw - 16px))}}
+.region{position:fixed;left:50%;top:max(22%,190px);transform:translateX(-50%);z-index:3;text-align:center;pointer-events:none;opacity:0;transition:opacity .6s;text-shadow:3px 3px 0 #000}
 .region.show{opacity:1}
 .region b{display:block;font:700 clamp(28px,5vw,48px) Silkscreen,monospace;color:#fff}
 .region span{font:700 15px Silkscreen,monospace;color:var(--gold)}
@@ -212,19 +215,19 @@ td.num{text-align:right}
 .menu{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .menu .btn{text-align:left}
 @media(max-width:860px){.bgrid,.inv{grid-template-columns:minmax(0,1fr)}.jr ul{columns:1}}
-@media(max-width:560px){.hudl{min-width:160px;font-size:12px}#mini{top:auto;bottom:96px}.slots{grid-template-columns:repeat(5,minmax(0,1fr))}.bag{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:560px){.hudl{font-size:12px}.slots{grid-template-columns:repeat(5,minmax(0,1fr))}.bag{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(prefers-reduced-motion:reduce){.toast,.dmg{animation:none}.region{transition:none}.b,.wl,.wr,.hbd,.cape,.glow,.orb,.flametip{animation:none!important}}
 </style>
 </head>
 <body>
 <canvas id="world" aria-label="Game world: a side-scrolling pixel landscape"></canvas>
-<canvas id="mini" width="320" height="22" aria-hidden="true"></canvas>
 
 <div class="hudl" aria-live="polite">
   <div class="row"><span class="px">LV <b id="lv">1</b></span><span class="px gold">● <b id="gold">0</b></span><span class="px">✚ <b id="pots">0</b></span></div>
   <div class="bar2"><i id="hpbar" style="width:100%"></i></div>
   <div class="row px" style="font-size:11px;color:var(--mut)"><span id="hptxt">HP</span><span id="rname"></span></div>
   <div class="bar2 xp"><i id="xpbar" style="width:0"></i></div>
+  <canvas id="mini" width="320" height="22" aria-label="World map: you are the white line"></canvas>
 </div>
 <div class="hudr">
   <button class="hb" id="b-bag" type="button">Bag<kbd>I</kbd></button>

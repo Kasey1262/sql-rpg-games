@@ -1,12 +1,12 @@
 <body>
 <canvas id="world" aria-label="Game world: a side-scrolling pixel landscape"></canvas>
-<canvas id="mini" width="320" height="22" aria-hidden="true"></canvas>
 
 <div class="hudl" aria-live="polite">
   <div class="row"><span class="px">LV <b id="lv">1</b></span><span class="px gold">● <b id="gold">0</b></span><span class="px">✚ <b id="pots">0</b></span></div>
   <div class="bar2"><i id="hpbar" style="width:100%"></i></div>
   <div class="row px" style="font-size:11px;color:var(--mut)"><span id="hptxt">HP</span><span id="rname"></span></div>
   <div class="bar2 xp"><i id="xpbar" style="width:0"></i></div>
+  <canvas id="mini" width="320" height="22" aria-label="World map: you are the white line"></canvas>
 </div>
 <div class="hudr">
   <button class="hb" id="b-bag" type="button">Bag<kbd>I</kbd></button>
