@@ -322,7 +322,7 @@ td.num{text-align:right}
       <div>
         <div class="bag" id="bagg"></div>
         <div class="acts"><button class="btn" id="salv" type="button">Salvage all Common and Magic</button></div>
-        <p style="font-size:13px">Rarity: <span class="r0">Common</span> · <span class="r1">Magic</span> · <span class="r2">Rare</span> · <span class="r3">Legendary</span>. Magic items and better roll affixes; some help you learn (Keyword Scroll, Row Counter, free hints).</p>
+        <p style="font-size:13px" id="bagnote"></p>
       </div>
     </div>
   </div>
@@ -332,7 +332,7 @@ td.num{text-align:right}
 <div class="sheet" id="jr" role="dialog" aria-modal="true" aria-labelledby="jrt">
   <div class="card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><h2 id="jrt">Codex</h2><button class="btn" id="jrx" type="button">Close (J)</button></div>
-    <p>Every interview pattern you have beaten. Unbeaten ones show as ???. Fight monsters in a region to meet its patterns.</p>
+    <p id="jrnote"></p>
     <div id="jrl"></div>
   </div>
 </div>
@@ -593,8 +593,14 @@ function makeItem(il, minR=0, forceType=null, forceR=null){
   return it;
 }
 const itemValue = it => Math.round(4 * it.il * RMULT[it.r] * RMULT[it.r] + 2);
-const statLines = it => Object.entries(it.s).map(([k,v]) => AFX[k] ? AFX[k].f(v) : `${k} ${v}`);
-const MAIN = {atk:'Attack', hp:'Max HP', armor:'Armor', speed:'Run speed %'};
+const AFX_ZH = {atk:v=>`攻击 +${v}`, hp:v=>`最大生命 +${v}`, armor:v=>`护甲 +${v}`, life:v=>`每次答对回复 ${v} 生命`, crit:v=>`暴击伤害 +${v}%`, gold:v=>`金币 +${v}%`, mf:v=>`更好的掉落 +${v}%`, xp:v=>`经验 +${v}%`, speed:v=>`移动速度 +${v}%`, jump:v=>`跳跃高度 +${v}%`,
+  insight:()=>'提示免费', skeleton:()=>'关键字卷轴：按顺序显示答案用到的关键字', count:()=>'行数计数器：显示答案有几行几列', wind:()=>'第二口气：每场战斗第一次答错不扣血', dodge:v=>`${v}% 几率躲开怪物的攻击`, double:()=>'二段跳', pandas:()=>'所有 pandas 攻击都是暴击'};
+const affixText = (k, v) => AFX[k] ? tr(AFX[k].f(v), AFX_ZH[k](v)) : `${k} ${v}`;
+const SLOT_ZH = {weapon:'武器', helm:'头盔', armor:'护甲', boots:'靴子', charm:'护符'};
+const slotName = s => tr(s, SLOT_ZH[s] || s);
+const UNIQ_ZH = {planner:'你还没写完，它就读懂了你的查询。', window:'OVER（按你的敌人 PARTITION BY）。', null:'什么都不等于它，连它自己也不等于。', feather:'跳起来，再从跳跃里面跳一次。', bamboo:'由一只非常有耐心的熊猫写成。', ages:'有序、唯一，而且非常古老。', sum:'无数小行，汇成一个强大的总和。'};
+const statLines = it => Object.entries(it.s).map(([k,v]) => affixText(k, v));
+const MAIN = {atk:'Attack', hp:'Max HP', armor:'Armor', speed:'Run speed %'}, MAIN_ZH = {atk:'攻击', hp:'最大生命', armor:'护甲', speed:'移动速度 %'};
 
 // ================= state =================
 const KEY = 'query-quest-v1';
@@ -881,11 +887,11 @@ function qBlock(tx, ty, idx){
   const finish = () => { tiles[idx] = USED; state.used.push(idx); save(); };
   if (roll < 12) { openQuiz(tx, ty, idx); return; }
   finish();
-  if (roll < 60) { const n = 3 + roll % 4; for (let i = 0; i < n; i++) coins.push({x:tx*TS+4, y:ty*TS-10, got:false, vy:-220 - i*30, vx:(i-n/2)*25, pop:true}); toast(`+ coins`, '#ffd23f'); }
+  if (roll < 60) { const n = 3 + roll % 4; for (let i = 0; i < n; i++) coins.push({x:tx*TS+4, y:ty*TS-10, got:false, vy:-220 - i*30, vx:(i-n/2)*25, pop:true}); toast(tr('+ coins', '+ 金币'), '#ffd23f'); }
   else if (roll < 74) spawnDrop(tx*TS+4, ty*TS-12, {pot:1});
   else spawnDrop(tx*TS+4, ty*TS-12, makeItem(il));
 }
-function spawnDrop(x, y, it){ drops.push({x, y, vy:-180, vx:(Math.random()-.5)*80, it, t:0}); persistDrops(); if (it.r === 3) { toast(`A legendary item dropped: ${it.n}!`, RCOL[3]); } }
+function spawnDrop(x, y, it){ drops.push({x, y, vy:-180, vx:(Math.random()-.5)*80, it, t:0}); persistDrops(); if (it.r === 3) { toast(tr(`A legendary item dropped: ${it.n}!`, `掉落了一件传说装备：${it.n}！`), RCOL[3]); } }
 function persistDrops(){ state.drops = drops.filter(d => d.it && !d.it.gold).map(d => ({x:Math.round(d.x), y:Math.round(d.y), it:d.it})); }
 function puff(x, y, color, n=6){ if (RM) return; for (let i = 0; i < n; i++) parts.push({x, y, vx:(Math.random()-.5)*120, vy:-Math.random()*120, life:.5, max:.5, color, s:2}); }
 function floatWorld(x, y, text, color){ floats.push({x, y, text, color, life:1}); }
@@ -900,7 +906,7 @@ function defeat(why){
   const lost = Math.floor(state.p.gold * DEATH_GOLD_LOSS);
   state.p.gold -= lost; state.p.hp = stats().maxhp; state.combo = 0; state.esc = 5;
   placeAtCp(); P.inv = 2;
-  toast(`${why} You wake at the campfire${lost ? ` and dropped ${lost} gold` : ''}.`, '#ff5a4e');
+  toast(tr(`${why} You wake at the campfire${lost ? ` and dropped ${lost} gold` : ''}.`, `${why}你在营火旁醒来${lost ? `，掉了 ${lost} 金币` : ''}。`), '#ff5a4e');
   hudDirty = true; save();
 }
 function updatePlayer(dt){
@@ -977,11 +983,11 @@ function updateMisc(dt){
 }
 function pickup(d){
   const it = d.it;
-  if (it.pot) { if (state.p.pots >= 9) return; state.p.pots++; toast('Picked up a potion', '#ff8a8a'); }
-  else if (state.bag.length >= 24) { if (!d.warned) { toast('Your bag is full. Salvage something (I).', '#ff5a4e'); d.warned = true; } return; }
+  if (it.pot) { if (state.p.pots >= 9) return; state.p.pots++; toast(tr('Picked up a potion', '捡到一瓶药水'), '#ff8a8a'); }
+  else if (state.bag.length >= 24) { if (!d.warned) { toast(tr('Your bag is full. Salvage something (I).', '背包满了。分解一些装备吧（I）。'), '#ff5a4e'); d.warned = true; } return; }
   else {
-    if (!state.eq[it.t]) { state.eq[it.t] = it; toast(`Equipped ${it.n}`, RCOL[it.r]); }
-    else { state.bag.push(it); toast(`Picked up ${it.n}`, RCOL[it.r]); }
+    if (!state.eq[it.t]) { state.eq[it.t] = it; toast(tr(`Equipped ${it.n}`, `已装备 ${it.n}`), RCOL[it.r]); }
+    else { state.bag.push(it); toast(tr(`Picked up ${it.n}`, `捡到 ${it.n}`), RCOL[it.r]); }
   }
   d.gone = true; puff(d.x+4, d.y+4, it.r != null ? RCOL[it.r] : '#ff8a8a', 8);
   persistDrops(); hudDirty = true; save();
@@ -989,7 +995,7 @@ function pickup(d){
 function gainGold(n){ const st = stats(); state.p.gold += Math.round(n * (1 + (st.gold||0)/100)); hudDirty = true; }
 function gainXp(n){
   const st = stats(); n = Math.round(n * (1 + (st.xp||0)/100)); state.p.xp += n;
-  while (state.p.xp >= needXp(state.p.lvl)) { state.p.xp -= needXp(state.p.lvl); state.p.lvl++; state.p.hp = stats().maxhp; toast(`Level up! You are now level ${state.p.lvl}.`, '#b8f04a'); }
+  while (state.p.xp >= needXp(state.p.lvl)) { state.p.xp -= needXp(state.p.lvl); state.p.lvl++; state.p.hp = stats().maxhp; toast(tr(`Level up! You are now level ${state.p.lvl}.`, `升级了！你现在是 ${state.p.lvl} 级。`), '#b8f04a'); }
   hudDirty = true; return n;
 }
 function nearCp(){ for (let i = 0; i < CPS.length; i++){ const c = CPS[i]; if (Math.abs(P.x - c.x*TS) < 22 && Math.abs(P.y + P.h - c.gy*TS) < 20) return i; } return -1; }
@@ -997,9 +1003,9 @@ let promptShown = '';
 function updateInteract(){
   const i = nearCp(); let text = '';
   if (i >= 0) {
-    if (!state.cps.includes(i)) { state.cps.push(i); toast(`Campfire found: ${REGIONS[CPS[i].r].n}`, '#b8f04a'); save(); }
-    if (state.cp !== i || state.esc < 5) { state.cp = i; state.p.hp = stats().maxhp; if (state.esc < 5) toast('Run-aways restored to 5', '#7fd9ff'); state.esc = 5; hudDirty = true; save(); }
-    text = (matchMedia('(pointer:coarse)').matches ? 'E' : 'Press E') + ': rest, travel, shop';
+    if (!state.cps.includes(i)) { state.cps.push(i); toast(tr(`Campfire found: ${REGIONS[CPS[i].r].n}`, `发现营火：${ZH_REGION[CPS[i].r]}`), '#b8f04a'); save(); }
+    if (state.cp !== i || state.esc < 5) { state.cp = i; state.p.hp = stats().maxhp; if (state.esc < 5) toast(tr('Run-aways restored to 5', '逃跑次数恢复到 5 次'), '#7fd9ff'); state.esc = 5; hudDirty = true; save(); }
+    text = (matchMedia('(pointer:coarse)').matches ? 'E' : tr('Press E', '按 E')) + tr(': rest, travel, shop', '：休息、传送、商店');
     if (actPressed) openCamp(i);
   }
   actPressed = false;
@@ -1007,10 +1013,26 @@ function updateInteract(){
   const r = regionAt(P.x);
   if (r !== regionNow) { regionNow = r; showRegion(r); }
 }
+// texts outside battles that only change with the language
+function applyWorldLang(){
+  document.documentElement.lang = langOf() === 'zh' ? 'zh-CN' : 'en';
+  const hb = (id, en, zh, key) => { $(id).innerHTML = `${tr(en, zh)}<kbd>${key}</kbd>`; };
+  hb('b-bag', 'Bag', '背包', 'I'); hb('b-jr', 'Codex', '图鉴', 'J'); hb('b-pot', 'Potion', '药水', 'H'); hb('b-help', 'Home', '主页', 'Esc');
+  $('b-help').setAttribute('aria-label', tr('Home page', '主页'));
+  $('bagt').textContent = tr('Bag', '背包'); $('bagx').textContent = tr('Close (I)', '关闭（I）');
+  $('salv').textContent = tr('Salvage all Common and Magic', '分解所有普通和魔法装备');
+  const rn = tr(RAR, I18N.zh.rar);
+  $('bagnote').innerHTML = tr('Rarity: ', '稀有度：') + rn.map((n, i) => `<span class="r${i}">${n}</span>`).join(' · ') + tr('. Magic items and better roll affixes; some help you learn (Keyword Scroll, Row Counter, free hints).', '。魔法及以上的装备会带词缀，有些能帮你学习（关键字卷轴、行数计数器、免费提示）。');
+  $('jrt').textContent = tr('Codex', '图鉴'); $('jrx').textContent = tr('Close (J)', '关闭（J）');
+  $('jrnote').textContent = tr('Every interview pattern you have beaten. Unbeaten ones show as ???. Fight monsters in a region to meet its patterns.', '你打败过的每个面试题型。没打过的显示为 ???。在一个区域里打怪，就会遇到那里的题型。');
+  if (regionNow >= 0) { $('rname').textContent = regionName(regionNow); }
+  hudDirty = true;
+}
+function setLang(l){ state.lang = l; save(); applyWorldLang(); applyBattleLang(); }
 function showRegion(r){
   const R = REGIONS[r], keysAll = [...R.pool, ...R.bkeys], got = keysAll.filter(k => state.solved[k]).length;
-  $('rbig').textContent = R.n; $('rsub').textContent = `Recommended LV ${R.lv} · Codex ${got}/${keysAll.length}`;
-  $('rname').textContent = R.n;
+  $('rbig').textContent = regionName(r); $('rsub').textContent = tr(`Recommended LV ${R.lv} · Codex ${got}/${keysAll.length}`, `推荐等级 LV ${R.lv} · 图鉴 ${got}/${keysAll.length}`);
+  $('rname').textContent = regionName(r);
   $('region').classList.add('show'); clearTimeout(showRegion.t); showRegion.t = setTimeout(() => $('region').classList.remove('show'), 2600);
 }
 
@@ -1148,7 +1170,7 @@ let hudDirty = true;
 function hud(){
   const st = stats(); state.p.hp = Math.min(state.p.hp, st.maxhp);
   $('lv').textContent = state.p.lvl; $('gold').textContent = state.p.gold; $('pots').textContent = state.p.pots;
-  $('hpbar').style.width = (state.p.hp/st.maxhp*100) + '%'; $('hptxt').textContent = `HP ${state.p.hp}/${st.maxhp}`;
+  $('hpbar').style.width = (state.p.hp/st.maxhp*100) + '%'; $('hptxt').textContent = tr('HP', '生命') + ` ${state.p.hp}/${st.maxhp}`;
   $('xpbar').style.width = (state.p.xp/needXp(state.p.lvl)*100) + '%';
   hudDirty = false;
 }
@@ -1171,8 +1193,8 @@ cv.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.but
 const toast = (text, color='#9db5ae') => { const d = document.createElement('div'); d.className = 'toast'; d.style.borderLeftColor = color; d.textContent = text; $('toasts').appendChild(d); setTimeout(() => d.remove(), 4200); while ($('toasts').children.length > 5) $('toasts').firstChild.remove(); };
 function drinkPotion(){
   const st = stats();
-  if (state.p.pots <= 0) { toast('No potions. Buy them at a campfire.', '#ff5a4e'); return false; }
-  if (state.p.hp >= st.maxhp) { toast('Your HP is already full.'); return false; }
+  if (state.p.pots <= 0) { toast(tr('No potions. Buy them at a campfire.', '没有药水了。去营火买吧。'), '#ff5a4e'); return false; }
+  if (state.p.hp >= st.maxhp) { toast(tr('Your HP is already full.', '生命已经是满的。')); return false; }
   state.p.pots--; state.p.hp = Math.min(st.maxhp, state.p.hp + Math.round(st.maxhp*.5)); hudDirty = true; save(); return true;
 }
 
@@ -1274,7 +1296,7 @@ function renderIntro(){
   }
   $('introbody').querySelector('.imore').ontoggle = e => { $('intro').dataset.more = e.target.open ? '1' : ''; };
   $('introbody').querySelectorAll('.ilang button').forEach(btn => btn.onclick = () => {
-    state.lang = btn.dataset.lang; save(); renderIntro(); $('introbody').querySelector(`.ilang [data-lang="${state.lang}"]`).focus();
+    setLang(btn.dataset.lang); renderIntro(); $('introbody').querySelector(`.ilang [data-lang="${state.lang}"]`).focus();
   });
 }
 function openIntro(){ renderIntro(); openSheet('intro'); $('intro').scrollTop = 0; setTimeout(() => $('introgo').focus(), 30); }
@@ -1282,58 +1304,60 @@ $('campm').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; const a = b.dataset.a;
   if (a === 'review') { closeSheet('camp'); openReview(); return; }
   if (a === 'close') { closeSheet('camp'); if (!state.tut) { state.tut = 1; save(); } }
-  if (a === 'rest') { state.p.hp = stats().maxhp; state.down = {}; spawnAll(); toast('You rest. Monsters and bosses return.', '#b8f04a'); hudDirty = true; save(); closeSheet('camp'); }
-  if (a === 'pot') { if (state.p.gold < POTION_PRICE) toast('Not enough gold.', '#ff5a4e'); else if (state.p.pots >= 9) toast('You can carry 9 potions.'); else { state.p.gold -= POTION_PRICE; state.p.pots++; hudDirty = true; save(); toast('Bought a potion.', '#ff8a8a'); hud(); openCamp(state.cp); } }
+  if (a === 'rest') { state.p.hp = stats().maxhp; state.down = {}; spawnAll(); toast(tr('You rest. Monsters and bosses return.', '你休息了一下。怪物和 Boss 都回来了。'), '#b8f04a'); hudDirty = true; save(); closeSheet('camp'); }
+  if (a === 'pot') { if (state.p.gold < POTION_PRICE) toast(tr('Not enough gold.', '金币不够。'), '#ff5a4e'); else if (state.p.pots >= 9) toast(tr('You can carry 9 potions.', '最多只能带 9 瓶药水。')); else { state.p.gold -= POTION_PRICE; state.p.pots++; hudDirty = true; save(); toast(tr('Bought a potion.', '买了一瓶药水。'), '#ff8a8a'); hud(); openCamp(state.cp); } }
   if (a === 'go') { state.cp = +b.dataset.i; placeAtCp(); cam.x = P.x - VW/2; save(); closeSheet('camp'); }
 });
 function openCamp(i){
-  $('campt').textContent = 'Campfire';
-  $('camptxt').textContent = `${REGIONS[CPS[i].r].n}. Your HP is restored and progress saved here. Run-aways are back to 5. Resting brings back the monsters (and bosses) so you can farm loot.`;
-  const travel = state.cps.filter(k => k !== i).sort((a,b)=>a-b).map(k => `<button class="btn" type="button" data-a="go" data-i="${k}">Travel to ${esc(REGIONS[CPS[k].r].n)} (${CPS[k].x % RW < 20 ? 'entrance' : 'midway'})</button>`).join('');
+  $('campt').textContent = tr('Campfire', '营火');
+  $('camptxt').textContent = tr(`${REGIONS[CPS[i].r].n}. Your HP is restored and progress saved here. Run-aways are back to 5. Resting brings back the monsters (and bosses) so you can farm loot.`,
+    `${ZH_REGION[CPS[i].r]}。在这里生命已回满、进度已保存，逃跑次数恢复到 5 次。休息会让怪物（和 Boss）重新出现，方便你刷装备。`);
+  const travel = state.cps.filter(k => k !== i).sort((a,b)=>a-b).map(k => { const mid = CPS[k].x % RW >= 20; return `<button class="btn" type="button" data-a="go" data-i="${k}">${tr(`Travel to ${esc(REGIONS[CPS[k].r].n)} (${mid ? 'midway' : 'entrance'})`, `传送到${ZH_REGION[CPS[k].r]}（${mid ? '中段' : '入口'}）`)}</button>`; }).join('');
   const nw = Object.keys(state.wrong).length;
-  $('campm').innerHTML = `${nw ? `<button class="btn go" type="button" data-a="review">Review mistakes (${nw} in your mistake book)</button>` : ''}<button class="btn${nw ? '' : ' go'}" type="button" data-a="rest">Rest (monsters return)</button><button class="btn" type="button" data-a="pot">Buy a potion: ${POTION_PRICE} gold (you have ${state.p.gold})</button>${travel}<button class="btn ghost" type="button" data-a="close">Leave</button>`;
+  $('campm').innerHTML = `${nw ? `<button class="btn go" type="button" data-a="review">${tr(`Review mistakes (${nw} in your mistake book)`, `复习错题（错题本里有 ${nw} 道）`)}</button>` : ''}<button class="btn${nw ? '' : ' go'}" type="button" data-a="rest">${tr('Rest (monsters return)', '休息（怪物会重新出现）')}</button><button class="btn" type="button" data-a="pot">${tr(`Buy a potion: ${POTION_PRICE} gold (you have ${state.p.gold})`, `买药水：${POTION_PRICE} 金币（你有 ${state.p.gold}）`)}</button>${travel}<button class="btn ghost" type="button" data-a="close">${tr('Leave', '离开')}</button>`;
   openSheet('camp');
 }
 let selItem = null;
 function renderBag(){
   const st = stats();
   $('hprev').innerHTML = `<div class="hero">${heroSvg()}</div>`;
-  const flags = ['insight','skeleton','count','wind','double','pandas'].filter(k => st[k]).map(k => AFX[k].f()).map(esc);
-  $('stats').innerHTML = `<b>LV ${state.p.lvl}</b><br>Attack <b>${st.attack}</b> · Max HP <b>${st.maxhp}</b> · Armor <b>${st.armor}</b><br>` +
-    ['crit','life','gold','mf','xp','speed','jump','dodge'].filter(k => st[k]).map(k => esc(AFX[k].f(st[k]))).join(' · ') + (flags.length ? '<br>' + flags.join('<br>') : '');
-  $('slots').innerHTML = SLOTS.map(s => { const it = state.eq[s]; return `<button type="button" class="slotb${it ? ' q'+it.r : ''}${selItem && selItem.slot === s ? ' sel' : ''}" data-slot="${s}" aria-label="${s}${it ? ': '+esc(it.n) : ', empty'}">${it ? itemIcon(it) : ''}<small>${s}</small></button>`; }).join('');
-  $('bagg').innerHTML = Array.from({length:24}, (_, i) => { const it = state.bag[i]; return `<button type="button" class="bagb${it ? ' q'+it.r : ''}${selItem && selItem.bag === i ? ' sel' : ''}" data-bag="${i}" ${it ? `aria-label="${esc(it.n)}"` : 'aria-label="empty" disabled'}>${it ? itemIcon(it) : ''}</button>`; }).join('');
+  const flags = ['insight','skeleton','count','wind','double','pandas'].filter(k => st[k]).map(k => affixText(k)).map(esc);
+  $('stats').innerHTML = `<b>LV ${state.p.lvl}</b><br>${tr('Attack', '攻击')} <b>${st.attack}</b> · ${tr('Max HP', '最大生命')} <b>${st.maxhp}</b> · ${tr('Armor', '护甲')} <b>${st.armor}</b><br>` +
+    ['crit','life','gold','mf','xp','speed','jump','dodge'].filter(k => st[k]).map(k => esc(affixText(k, st[k]))).join(' · ') + (flags.length ? '<br>' + flags.join('<br>') : '');
+  $('slots').innerHTML = SLOTS.map(s => { const it = state.eq[s]; return `<button type="button" class="slotb${it ? ' q'+it.r : ''}${selItem && selItem.slot === s ? ' sel' : ''}" data-slot="${s}" aria-label="${slotName(s)}${it ? ': '+esc(it.n) : tr(', empty', '，空')}">${it ? itemIcon(it) : ''}<small>${slotName(s)}</small></button>`; }).join('');
+  $('bagg').innerHTML = Array.from({length:24}, (_, i) => { const it = state.bag[i]; return `<button type="button" class="bagb${it ? ' q'+it.r : ''}${selItem && selItem.bag === i ? ' sel' : ''}" data-bag="${i}" ${it ? `aria-label="${esc(it.n)}"` : `aria-label="${tr('empty', '空')}" disabled`}>${it ? itemIcon(it) : ''}</button>`; }).join('');
   renderDetail();
 }
 function renderDetail(){
   const d = $('detail');
-  if (!selItem) { d.innerHTML = '<p>Select an item to see it here.</p>'; return; }
+  const none = `<p>${tr('Select an item to see it here.', '选中一件装备，在这里查看详情。')}</p>`;
+  if (!selItem) { d.innerHTML = none; return; }
   const it = selItem.slot ? state.eq[selItem.slot] : state.bag[selItem.bag];
-  if (!it) { selItem = null; d.innerHTML = '<p>Select an item to see it here.</p>'; return; }
+  if (!it) { selItem = null; d.innerHTML = none; return; }
   const u = it.u && UNIQ.find(q => q.id === it.u), cur = selItem.bag !== undefined ? state.eq[it.t] : null;
   let cmp = '';
-  if (selItem.bag !== undefined) cmp = '<div class="sub">Compared with what you wear: ' + Object.keys(MAIN).map(k => { const a = (it.s[k]||0) - ((cur && cur.s[k])||0); return a ? `<span class="${a>0?'up':'down'}">${a>0?'+':''}${a} ${MAIN[k]}</span>` : ''; }).filter(Boolean).join(', ') + (cur ? '' : ' (slot is empty)') + '</div>';
-  d.innerHTML = `<h4 class="r${it.r}">${esc(it.n)}</h4><div class="sub">${RAR[it.r]} ${esc(baseOf(it)[0])} · item level ${it.il}</div><ul>${statLines(it).map(l => `<li>${esc(l)}</li>`).join('')}</ul>${u ? `<div class="lore">${esc(u.lore)}</div>` : ''}${cmp}
-    <div class="acts">${selItem.bag !== undefined ? '<button class="btn go" type="button" data-do="equip">Equip</button>' : '<button class="btn" type="button" data-do="unequip">Unequip</button>'}<button class="btn ghost" type="button" data-do="salvage">Salvage (+${itemValue(it)} gold)</button></div>`;
+  if (selItem.bag !== undefined) cmp = `<div class="sub">${tr('Compared with what you wear: ', '和身上的比较：')}` + Object.keys(MAIN).map(k => { const a = (it.s[k]||0) - ((cur && cur.s[k])||0); return a ? `<span class="${a>0?'up':'down'}">${a>0?'+':''}${a} ${tr(MAIN[k], MAIN_ZH[k])}</span>` : ''; }).filter(Boolean).join(', ') + (cur ? '' : tr(' (slot is empty)', '（这个位置是空的）')) + '</div>';
+  d.innerHTML = `<h4 class="r${it.r}">${esc(it.n)}</h4><div class="sub">${tr(RAR[it.r], I18N.zh.rar[it.r])} ${esc(baseOf(it)[0])} · ${tr('item level', '物品等级')} ${it.il}${langOf() === 'zh' ? ` · ${slotName(it.t)}` : ''}</div><ul>${statLines(it).map(l => `<li>${esc(l)}</li>`).join('')}</ul>${u ? `<div class="lore">${esc(tr(u.lore, UNIQ_ZH[u.id] || u.lore))}</div>` : ''}${cmp}
+    <div class="acts">${selItem.bag !== undefined ? `<button class="btn go" type="button" data-do="equip">${tr('Equip', '装备')}</button>` : `<button class="btn" type="button" data-do="unequip">${tr('Unequip', '卸下')}</button>`}<button class="btn ghost" type="button" data-do="salvage">${tr(`Salvage (+${itemValue(it)} gold)`, `分解（+${itemValue(it)} 金币）`)}</button></div>`;
 }
 $('slots').addEventListener('click', e => { const b = e.target.closest('[data-slot]'); if (!b || !state.eq[b.dataset.slot]) return; selItem = {slot:b.dataset.slot}; renderBag(); });
 $('bagg').addEventListener('click', e => { const b = e.target.closest('[data-bag]'); if (!b) return; selItem = {bag:+b.dataset.bag}; renderBag(); });
 $('detail').addEventListener('click', e => {
   const b = e.target.closest('[data-do]'); if (!b || !selItem) return; const a = b.dataset.do;
   if (a === 'equip') { const it = state.bag[selItem.bag], old = state.eq[it.t]; state.eq[it.t] = it; state.bag.splice(selItem.bag, 1); if (old) state.bag.push(old); selItem = {slot:it.t}; }
-  if (a === 'unequip') { if (state.bag.length >= 24) { toast('Bag is full.', '#ff5a4e'); return; } const it = state.eq[selItem.slot]; delete state.eq[selItem.slot]; state.bag.push(it); selItem = {bag:state.bag.length-1}; }
+  if (a === 'unequip') { if (state.bag.length >= 24) { toast(tr('Bag is full.', '背包满了。'), '#ff5a4e'); return; } const it = state.eq[selItem.slot]; delete state.eq[selItem.slot]; state.bag.push(it); selItem = {bag:state.bag.length-1}; }
   if (a === 'salvage') { const it = selItem.slot ? state.eq[selItem.slot] : state.bag[selItem.bag]; state.p.gold += itemValue(it); if (selItem.slot) delete state.eq[selItem.slot]; else state.bag.splice(selItem.bag, 1); selItem = null; }
   state.p.hp = Math.min(state.p.hp, stats().maxhp); hudDirty = true; save(); renderBag();
 });
-$('salv').onclick = () => { let g = 0; state.bag = state.bag.filter(it => { if (it.r <= 1) { g += itemValue(it); return false; } return true; }); state.p.gold += g; selItem = null; toast(`Salvaged for ${g} gold`, '#ffd23f'); hudDirty = true; save(); renderBag(); };
+$('salv').onclick = () => { let g = 0; state.bag = state.bag.filter(it => { if (it.r <= 1) { g += itemValue(it); return false; } return true; }); state.p.gold += g; selItem = null; toast(tr(`Salvaged for ${g} gold`, `分解得到 ${g} 金币`), '#ffd23f'); hudDirty = true; save(); renderBag(); };
 function renderJournal(){
   const ws = Object.entries(state.wrong).sort((a, b) => b[1].n - a[1].n);
-  const book = `<div class="jr mb"><h3>Mistake book <small>${ws.length ? ws.length + ' to review' : 'empty'}</small></h3>${ws.length
-    ? `<ul>${ws.map(([k, w]) => { const q = getQ(k); return `<li>${esc(q.p || q.t || 'Pattern')} <span class="mbn">${esc(REGIONS[regionOfKey(k)].n)} · missed ×${w.n} · ${w.ok}/${MASTER_AFTER}</span></li>`; }).join('')}</ul><p class="mbtip">Review them at any campfire (press E). Answer one right on the first try ${MASTER_AFTER} times in a row to master it.</p>`
-    : '<p class="mbtip">Questions you get wrong land here, so you can practise them again at a campfire.</p>'}</div>`;
+  const book = `<div class="jr mb"><h3>${tr('Mistake book', '错题本')} <small>${ws.length ? tr(ws.length + ' to review', `${ws.length} 道待复习`) : tr('empty', '空')}</small></h3>${ws.length
+    ? `<ul>${ws.map(([k, w]) => `<li>${esc(patName(k))} <span class="mbn">${esc(regionName(regionOfKey(k)))} · ${tr(`missed ×${w.n}`, `错了 ${w.n} 次`)} · ${w.ok}/${MASTER_AFTER}</span></li>`).join('')}</ul><p class="mbtip">${tr(`Review them at any campfire (press E). Answer one right on the first try ${MASTER_AFTER} times in a row to master it.`, `在任意营火都能复习（按 E）。一道题连续 ${MASTER_AFTER} 次第一次就答对，就算掌握。`)}</p>`
+    : `<p class="mbtip">${tr('Questions you get wrong land here, so you can practise them again at a campfire.', '答错的题会记在这里，方便你之后在营火重新练习。')}</p>`}</div>`;
   $('jrl').innerHTML = book + REGIONS.map((R, r) => {
     const all = [...R.pool, ...R.bkeys], got = all.filter(k => state.solved[k]).length;
-    return `<div class="jr"><h3>${r+1}. ${esc(R.n)} <small>LV ${R.lv} · ${got}/${all.length} · boss ${state.boss[r] ? 'defeated ×' + state.boss[r] : 'alive'}</small></h3><ul>${all.map(k => { const q = getQ(k), s = state.solved[k]; const name = q.p || q.t || 'Pattern'; return `<li class="${s?'':'no'}">${s ? esc(name) + (R.bkeys.includes(k) ? ' (boss)' : '') : '???'}</li>`; }).join('')}</ul></div>`;
+    return `<div class="jr"><h3>${r+1}. ${esc(regionName(r))} <small>LV ${R.lv} · ${got}/${all.length} · ${state.boss[r] ? tr('boss defeated ×' + state.boss[r], `Boss 已击败 ×${state.boss[r]}`) : tr('boss alive', 'Boss 未击败')}</small></h3><ul>${all.map(k => { const s = state.solved[k]; return `<li class="${s?'':'no'}">${s ? esc(patName(k)) + (R.bkeys.includes(k) ? ' (boss)' : '') : '???'}</li>`; }).join('')}</ul></div>`;
   }).join('');
 }
 
@@ -1435,6 +1459,8 @@ function markRight(k){
   if (w.ok >= MASTER_AFTER) { delete state.wrong[k]; const q = getQ(k); toast(tr(`Mastered: ${q.p || q.t || 'pattern'}. It leaves your mistake book.`, `掌握了：${q.p || q.t || '题型'}。它已移出错题本。`), '#b8f04a'); return 'mastered'; }
   toast(tr(`Mistake book: ${w.ok}/${MASTER_AFTER} right in a row`, `错题本：已连续答对 ${w.ok}/${MASTER_AFTER} 次`), '#7fd9ff');
 }
+// interview pattern names stay English; lesson titles are translated
+const patName = k => { const q = getQ(k); return q.p || (q.t ? tr(q.t, (ZH[k] && ZH[k].t) || q.t) : tr('Pattern', '题型')); };
 const regionOfKey = k => Math.max(0, REGIONS.findIndex(R => R.pool.includes(k) || R.bkeys.includes(k)));
 function openReview(){
   const keys = Object.entries(state.wrong).sort((a, b) => b[1].n - a[1].n).slice(0, 5).map(e => e[0]);
@@ -1502,7 +1528,7 @@ function applyBattleLang(){
   $('kbdtip').textContent = tr('Ctrl/⌘ + Enter to strike', 'Ctrl/⌘ + Enter 出招'); $('vgo').textContent = tr('Continue', '继续');
 }
 document.querySelectorAll('.blang button').forEach(btn => btn.onclick = () => {
-  state.lang = btn.dataset.lang; save(); applyBattleLang();
+  setLang(btn.dataset.lang);
   if (B) { renderBattleBars(); if (B.q) renderQuestionText(B.q); if (!$('hint').hidden) $('hint').textContent = tr('Hint: ', '提示：') + tr(B.q.h, zhOf(B.key).h || B.q.h); }
   btn.focus();
 });
@@ -1614,7 +1640,7 @@ async function doSubmit(){
     floatText($('bhero'), '-'+dmg, '', '#ff5a4e');
     state.p.hp = Math.max(0, state.p.hp - dmg); renderBattleBars(); hudDirty = true;
     await wait(RM?0:400); B.busy = false;
-    if (state.p.hp <= 0) { closeBattle(); if (B && B.m) B.m.hp = B.m.max; B = null; defeat('You were defeated.'); return; }
+    if (state.p.hp <= 0) { closeBattle(); if (B && B.m) B.m.hp = B.m.max; B = null; defeat(tr('You were defeated.', '你被打败了。')); return; }
     msg('bad', why);
     if (B.wrongQ >= 3) $('answer').hidden = false;
   }
@@ -1638,7 +1664,7 @@ function victory(){
     const first = !state.boss[B.r]; state.boss[B.r] = (state.boss[B.r]||0) + 1; state.down = state.down || {}; state.down[B.r] = 1;
     xp = 150*il; gold = 40*il; loot.push(makeItem(il, 2), makeItem(il, first ? 3 : 2, null, first ? 3 : null));
     if (Math.random() < .5) loot.push({pot:1});
-    if (first) { openGates(); if (B.r < REGIONS.length-1) toast('The gate ahead opens!', '#b8f04a'); else toast('You defeated the Ancient Wyrm. You are a Query Legend!', '#ff8a2a'); }
+    if (first) { openGates(); if (B.r < REGIONS.length-1) toast(tr('The gate ahead opens!', '前方的大门打开了！'), '#b8f04a'); else toast(tr('You defeated the Ancient Wyrm. You are a Query Legend!', '你打败了远古巨龙。你是查询传奇！'), '#ff8a2a'); }
   } else {
     const m = B.m; xp = (m.elite ? 45 : 15)*il; gold = (m.elite ? 12 : 4)*il + Math.floor(Math.random()*4);
     if (m.elite) loot.push(makeItem(il, 1)); else if (Math.random() < .45) loot.push(makeItem(il)); else if (Math.random() < .15) loot.push({pot:1});
@@ -1675,11 +1701,11 @@ $('sql').addEventListener('keydown', e => {
 });
 
 // ================= start =================
-if (typeof initSqlJs === 'function') initSqlJs().then(S => { SQL = S; if (B) renderTables(B.q); }).catch(err => toast('The SQL engine failed to load: ' + (err.message||err), '#ff5a4e'));
-else toast('The SQL engine did not load. Check your connection and refresh.', '#ff5a4e');
+if (typeof initSqlJs === 'function') initSqlJs().then(S => { SQL = S; if (B) renderTables(B.q); }).catch(err => toast(tr('The SQL engine failed to load: ', 'SQL 引擎加载失败：') + (err.message||err), '#ff5a4e'));
+else toast(tr('The SQL engine did not load. Check your connection and refresh.', 'SQL 引擎没有加载。检查网络后刷新页面。'), '#ff5a4e');
 if (window.claude && window.claude.use) window.claude.use('artifact').then(a => { if (a) art = a; }).catch(()=>{});
 cam.x = clamp(P.x - VW/2, 0, W*TS - VW); cam.y = clamp(P.y - VH*.66, 0, Math.max(0, H*TS - VH));
-hud(); requestAnimationFrame(frame);
+applyWorldLang(); hud(); requestAnimationFrame(frame);
 openIntro();
 window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview};
 }
