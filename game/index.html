@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Dungeon</title>
+<meta name="claude:search" content="An original monster-battle RPG for practising SQL and pandas interview questions. Each monster is a classic interview problem: write a real query or pandas code in the browser against a small company database, and submit to strike. A Learning Path with short lessons and easy fights, and an Interview Arena of seven zones from filtering to window functions plus a pandas swamp, with HP, XP, levels, stars and boss fights. Also a SQL interview practice game, coding dungeon crawler or gamified data tutor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, lively but readable, the code work stays clear
+   IDEA a pixel dungeon crawler: zones on a map, each monster a query you must cast
+   PICTURE the battle arena (hero vs monster, HP bars, damage numbers) and the seven-zone map
+   COLOUR one night palette: pine-black ground, moss panels, lime XP, coral HP, gold stars
+   TYPE Silkscreen for game numbers and labels, Inter for text, JetBrains Mono for code
+   LAYOUT map: top status bar, zones in a 3/2/1 column grid; battle: arena + question left, editor + result right; phone stacks arena, question, editor, result */
+:root{color-scheme:dark;--bg:#0f1a19;--panel:#182826;--panel2:#1f3532;--line:#2c4a46;--ink:#eaf3ef;--mut:#9db5ae;--xp:#b8f04a;--hp:#ff5a4e;--gold:#ffd23f;--sky:#7fd9ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.px{font-family:Silkscreen,Inter,"PingFang SC",monospace;letter-spacing:.02em}
+.bar{position:sticky;top:0;z-index:5;background:#0b1413;border-bottom:2px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.brand{font:700 22px Silkscreen,Inter,"PingFang SC",sans-serif;margin-right:auto;display:flex;gap:10px;align-items:center}
+.stat{display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap}
+.meter{width:120px;height:12px;background:#0a1110;border:2px solid var(--line);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--xp);transition:width .5s}
+.wrap{max-width:1240px;margin:0 auto;padding:22px max(4vw,16px) 40px}
+h1{font:700 clamp(28px,4vw,42px)/1.08 Inter,"PingFang SC",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 22px;max-width:62ch}
+.zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.zone{border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.zone.locked{opacity:.55}
+.zone svg{display:block;width:100%;height:110px}
+.zbody{padding:12px 14px 14px}
+.zone h2{margin:0;font:700 19px Inter,"PingFang SC",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.zone h2 small{font:400 13px Silkscreen,monospace;color:var(--gold);white-space:nowrap}
+.zone p{margin:2px 0 10px;color:var(--mut);font-size:14px}
+.nodes{display:flex;flex-wrap:wrap;gap:8px}
+.node{width:52px;height:52px;border-radius:8px;border:2px solid var(--line);background:var(--panel2);display:grid;place-items:center;padding:0;position:relative}
+.node.boss{width:64px;border-color:#7a4b2a}
+.node:disabled{cursor:not-allowed;opacity:.45}
+.node.open{border-color:var(--xp);box-shadow:0 0 0 3px rgba(184,240,74,.25)}
+.node .n{font:700 15px Silkscreen,monospace}
+.node .s{position:absolute;bottom:-1px;left:0;right:0;font-size:11px;line-height:1;color:var(--gold);letter-spacing:-1px}
+.node:focus-visible,.btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.battle{display:none}
+body.inbattle .map{display:none}
+body.inbattle .battle{display:block}
+.bgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start}
+.arena{position:relative;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:#13221f;aspect-ratio:16/10}
+.arena svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.hud div{background:rgba(8,14,13,.82);border:2px solid var(--line);border-radius:6px;padding:5px 8px;min-width:120px}
+.hpb{height:8px;background:#2a1715;border-radius:2px;overflow:hidden;margin-top:4px}
+.hpb i{display:block;height:100%;background:var(--hp);transition:width .45s}
+#mhud .hpb i{background:#ff9b3f}
+[hidden]{display:none!important}
+.sprite{position:absolute;bottom:12%}
+#hero{left:12%;width:22%}
+#pet{left:1%;width:11%;bottom:12%}
+#mon{right:6%;width:38%;transition:width .4s}
+.dmg{position:absolute;font:700 26px Silkscreen,monospace;color:var(--gold);text-shadow:2px 2px 0 #000;animation:up .9s forwards;pointer-events:none;z-index:4;white-space:nowrap}
+.dmg.crit{font-size:34px;color:#fff3a0}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}
+.fxl{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
+.critxt{position:absolute;left:50%;top:38%;transform:translateX(-50%);font:700 clamp(28px,6vw,46px) Silkscreen,monospace;color:#ffd23f;text-shadow:3px 3px 0 #8a2b00,0 0 18px rgba(255,210,63,.6);pointer-events:none;z-index:5;white-space:nowrap}
+.banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:700 clamp(26px,5vw,40px) Silkscreen,monospace;color:#ff9b3f;text-shadow:3px 3px 0 #000;pointer-events:none;z-index:5;opacity:0}
+.bubble{position:absolute;right:6%;top:52px;max-width:min(56%,300px);background:#fffdf3;color:#1b1b1b;font:600 14px/1.35 Inter,sans-serif;padding:8px 11px;border-radius:10px;border:2px solid #1b1b1b;z-index:4;box-shadow:3px 3px 0 #000}
+.bubble::after{content:"";position:absolute;bottom:-10px;right:30%;border:8px solid transparent;border-top-color:#1b1b1b;border-bottom:0}
+.combo{color:#ff9b3f}
+.combo.hot{color:#ff5a4e}
+.ccombo{position:absolute;left:50%;top:12px;transform:translateX(-50%);font:700 15px Silkscreen,monospace;color:#ff9b3f;background:rgba(8,14,13,.82);border:2px solid #7a4b2a;border-radius:6px;padding:3px 10px;z-index:3;white-space:nowrap}
+.hpb.seg{display:flex;gap:3px;background:none}
+.hpb.seg i{flex:1;background:#ff9b3f;border-radius:2px;transition:opacity .4s,transform .4s}
+.hpb.seg i.gone{opacity:.15}
+.amb{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.amb i{position:absolute;display:block;border-radius:50%;animation-delay:var(--dl);animation-duration:var(--d);animation-iteration-count:infinite}
+.fx-fly i{width:5px;height:5px;background:#e8ff8a;box-shadow:0 0 6px 2px rgba(232,255,138,.55);animation-name:fly;animation-timing-function:ease-in-out}
+.fx-ember i{width:4px;height:4px;background:#ff8a3d;box-shadow:0 0 5px 1px rgba(255,138,61,.6);animation-name:rise;animation-timing-function:linear}
+.fx-wisp i{width:6px;height:6px;background:#8fd0ff;box-shadow:0 0 7px 2px rgba(143,208,255,.5);animation-name:rise;animation-timing-function:ease-in}
+.fx-dust i{width:3px;height:3px;background:#e6d3a3;animation-name:fly;animation-timing-function:ease-in-out}
+.fx-fog i{width:170px;height:44px;border-radius:50%;background:radial-gradient(rgba(220,235,255,.2),transparent 70%);animation-name:drift;animation-timing-function:linear}
+@keyframes fly{0%{transform:translate(0,0);opacity:0}20%{opacity:1}50%{transform:translate(22px,-18px)}80%{opacity:.8}100%{transform:translate(-10px,-32px);opacity:0}}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(18px,-170px);opacity:0}}
+@keyframes drift{0%{transform:translateX(-120px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(160px);opacity:0}}
+.k-slime .b{transform-box:fill-box;transform-origin:50% 100%;animation:squish 1.3s ease-in-out infinite}
+.k-goblin .b,.k-golem .b,.k-dragon .b{animation:bob 1.2s ease-in-out infinite}
+.k-golem .b{animation-duration:2.4s}
+.k-dragon .b{animation-duration:1.6s}
+.k-skel .b{transform-box:fill-box;transform-origin:50% 100%;animation:sway 2s ease-in-out infinite}
+.k-ghost .b{animation:float 2.2s ease-in-out infinite}
+.k-dragon .wl{transform-box:fill-box;transform-origin:100% 80%;animation:flapl .8s ease-in-out infinite}
+.k-dragon .wr{transform-box:fill-box;transform-origin:0% 80%;animation:flapr .8s ease-in-out infinite}
+.k-golem .glow{animation:glow 1.6s ease-in-out infinite}
+.hero .hb{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 2.4s ease-in-out infinite}
+.hero .cape{transform-box:fill-box;transform-origin:85% 0;animation:cape 1.8s ease-in-out infinite}
+.hero .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
+.hero .orb,.hero .flametip{animation:glow 1.4s ease-in-out infinite}
+.petsvg{animation:bob .9s ease-in-out infinite}
+@keyframes squish{50%{transform:scale(1.08,.9)}}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes sway{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes flapl{50%{transform:rotate(16deg)}}
+@keyframes flapr{50%{transform:rotate(-16deg)}}
+@keyframes glow{50%{opacity:.55}}
+@keyframes breathe{50%{transform:scaleY(1.03)}}
+@keyframes cape{50%{transform:rotate(7deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.herocard{display:flex;align-items:center;gap:12px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--panel);flex:0 1 260px}
+.herocard .hv{width:84px;height:84px;position:relative;flex:none}
+.herocard .hv>div{position:absolute;bottom:0}
+.gearbtn{min-height:40px;padding:0 14px;font-size:14px}
+.gbox{width:min(620px,94vw);max-width:none;text-align:left;max-height:92vh;overflow:auto}
+.gtop{display:flex;gap:16px;align-items:center;margin-bottom:10px}
+.gprev{width:130px;height:130px;position:relative;flex:none;background:#13221f;border-radius:10px;border:2px solid var(--line)}
+.gprev>div{position:absolute;bottom:6px}
+.slot{margin:10px 0}
+.slot h4{margin:0 0 6px;font:700 13px Silkscreen,monospace;color:var(--mut)}
+.slot .opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:42px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:var(--panel2);font-size:14px}
+.opt.on{border-color:var(--xp);color:var(--xp)}
+.opt:disabled{opacity:.45;cursor:default}
+.loot{margin:4px 0 14px;padding:10px;border:2px dashed var(--gold);border-radius:8px;color:var(--gold);font-weight:600}
+.qcard{margin-top:14px;background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:14px 16px}
+.qcard .tag{font:700 12px Silkscreen,monospace;color:var(--xp)}
+.qcard .tag.b{color:#ff9b3f}
+.modes{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.modes button{flex:1 1 220px;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid var(--line);background:var(--panel);font:700 18px Inter,sans-serif;min-height:56px}
+.modes button small{display:block;font:400 13px Inter,sans-serif;color:var(--mut)}
+.modes button.on{border-color:var(--xp);background:var(--panel2);box-shadow:0 0 0 3px rgba(184,240,74,.18)}
+.modes button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.lesson{margin:6px 0 10px;padding:12px;border-radius:8px;background:#0f1d1b;border:1px dashed var(--line)}
+.ltitle{font:700 16px Inter,sans-serif;color:var(--sky)}
+.lesson p{margin:4px 0 8px;font-size:15px}
+.lesson pre{margin:0 0 8px;padding:8px 10px;background:#0a1211;border-radius:6px;font:14px/1.45 "JetBrains Mono",monospace;color:#e9fbe0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lesson .btn{min-height:40px;font-size:14px}
+.task{margin-top:10px;font:700 12px Silkscreen,monospace;color:var(--xp)}
+.qcard .pat{font-size:13px;color:var(--mut)}
+.qcard .pat a{color:var(--sky)}
+.out{white-space:pre-wrap;font:13px "JetBrains Mono",monospace;color:var(--mut);padding:8px 10px;border-bottom:1px solid var(--line)}
+.qcard h3{margin:4px 0 6px;font:600 18px/1.45 Inter,"PingFang SC",sans-serif}
+.hint{color:var(--gold);font-size:14px;margin-top:6px}
+.tables{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+.chip{background:var(--panel2);border:2px solid var(--line);border-radius:6px;padding:6px 10px;font:500 14px "JetBrains Mono",monospace;min-height:40px}
+.chip:hover{border-color:var(--sky)}
+textarea{width:100%;min-height:180px;resize:vertical;background:#0a1211;color:#e9fbe0;border:2px solid var(--line);border-radius:10px;padding:12px 14px;font:16px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;tab-size:2}
+textarea:focus{outline:none;border-color:var(--xp)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.btn{min-height:46px;padding:0 18px;border-radius:8px;border:2px solid var(--line);background:var(--panel2);font-weight:600}
+.btn.go{background:var(--xp);border-color:var(--xp);color:#10200a}
+.btn.ghost{background:none}
+.btn:disabled{opacity:.5;cursor:default}
+.kbd{color:var(--mut);font-size:13px;align-self:center}
+.msg{border-radius:8px;padding:10px 14px;margin-bottom:10px;font-weight:500;display:none}
+.msg.ok{display:block;background:#203a12;border:2px solid var(--xp)}
+.msg.bad{display:block;background:#3a1714;border:2px solid var(--hp)}
+.msg.info{display:block;background:var(--panel);border:2px solid var(--line);color:var(--mut)}
+.res{overflow:auto;max-height:340px;border:2px solid var(--line);border-radius:10px;background:var(--panel)}
+.res:empty{display:none}
+table{border-collapse:collapse;width:100%;font:14px "JetBrains Mono",monospace}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel2);color:var(--mut);font-weight:600}
+td.num{text-align:right}
+.cap{font-size:13px;color:var(--mut);padding:6px 10px}
+.win{position:fixed;inset:0;background:rgba(5,10,9,.78);display:none;place-items:center;z-index:20;padding:16px}
+.win.show{display:grid}
+.wbox{background:var(--panel);border:3px solid var(--xp);border-radius:12px;padding:24px;max-width:420px;width:100%;text-align:center}
+.wbox h2{margin:0 0 6px;font:700 30px Silkscreen,Inter,"PingFang SC",sans-serif;color:var(--xp)}
+.wbox .stars{font-size:38px;color:var(--gold);letter-spacing:6px;margin:6px 0}
+.wbox p{color:var(--mut);margin:6px 0 16px}
+.wbox .acts{justify-content:center}
+.loading{color:var(--mut)}
+@media(max-width:1000px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.zones{grid-template-columns:minmax(0,1fr)}.meter{width:80px}.brand{font-size:18px;width:100%}.hud div{min-width:0}}
+@media(prefers-reduced-motion:reduce){.meter i,.hpb i,#mon{transition:none}.dmg,.amb i,.b,.wl,.wr,.hb,.cape,.eyes,.orb,.flametip,.glow,.petsvg{animation:none!important}}
+</style>
+</head>
+<body>
+<div class="bar">
+  <div class="brand"><svg width="26" height="26" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 14 L11 5 L13 3 L13 5 L4 14 Z" fill="#dfe8e4"/><path d="M3 11 L5 13" stroke="#ffd23f" stroke-width="2"/><rect x="1" y="13" width="3" height="2" fill="#8a5a2b"/></svg>Data Dungeon</div>
+  <div class="stat px combo" id="combo" hidden>COMBO ×<b id="cnum">0</b></div>
+  <div class="stat px">LV <b id="lv">1</b></div>
+  <div class="stat"><span class="px">XP</span><div class="meter"><i id="xpbar" style="width:0"></i></div><span class="px" id="xptxt">0/100</span></div>
+  <div class="stat px" style="color:var(--gold)">★ <b id="stars">0</b>/<span id="maxstars">0</span></div>
+</div>
+
+<section class="map wrap">
+  <div class="modes" role="tablist" aria-label="Game mode">
+    <button type="button" role="tab" data-mode="learn" id="tab-learn">Learning Path<small>learn a concept, then fight</small></button>
+    <button type="button" role="tab" data-mode="arena" id="tab-arena">Interview Arena<small>classic interview questions</small></button>
+    <div class="herocard"><div class="hv" id="hv"></div><div><div class="px" style="font-size:13px;color:var(--mut)">Your hero</div><button class="btn gearbtn" id="gearbtn" type="button">Gear <span id="gearcount"></span></button></div></div>
+  </div>
+  <h1 id="mtitle"></h1>
+  <p class="lead" id="mlead"></p>
+  <p class="loading" id="status" hidden></p>
+  <div class="zones" id="zones"><p class="loading">Loading map…</p></div>
+</section>
+
+<section class="battle wrap">
+  <div class="bgrid">
+    <div>
+      <div class="arena" id="arena">
+        <svg class="scene" id="scene" viewBox="0 0 320 200" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+        <div class="amb" id="amb"></div>
+        <div class="hud">
+          <div id="hhud"><span class="px">YOU LV<b id="hlv">1</b></span><div class="hpb"><i id="hhp" style="width:100%"></i></div></div>
+          <div id="mhud" style="text-align:right"><span id="mname" class="px"></span><div class="hpb seg" id="mhp"></div></div>
+        </div>
+        <div class="ccombo" id="ccombo" hidden></div>
+        <div class="bubble" id="bubble" hidden></div>
+        <div class="banner" id="banner"></div>
+        <div class="sprite" id="pet"></div>
+        <div class="sprite hero" id="hero"></div>
+        <div class="sprite" id="mon"></div>
+      </div>
+      <div class="qcard">
+        <div class="tag" id="qtag"></div>
+        <div class="lesson" id="lesson" hidden>
+          <div class="ltitle" id="ltitle"></div>
+          <p id="ltext"></p>
+          <pre id="lcode"></pre>
+          <button class="btn" id="trybtn" type="button">Try this example</button>
+          <div class="task">Your task</div>
+        </div>
+        <h3 id="qtext"></h3>
+        <div class="pat" id="qpat"></div>
+        <div class="hint" id="hint" hidden></div>
+      </div>
+      <div class="tables" id="tables">Tables:</div>
+    </div>
+    <div>
+      <label for="sql" class="px" id="codelabel" style="font-size:13px;color:var(--mut)">Your spell (SQL)</label>
+      <textarea id="sql" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+      <div class="acts">
+        <button class="btn go" id="submit" type="button">⚔ Strike</button>
+        <button class="btn" id="run" type="button">Test run</button>
+        <button class="btn ghost" id="hintbtn" type="button">Hint</button>
+        <button class="btn ghost" id="answer" type="button" hidden>Show answer</button>
+        <button class="btn ghost" id="back" type="button">Map</button>
+        <span class="kbd">Ctrl/⌘ + Enter to strike</span>
+      </div>
+      <div class="msg" id="msg"></div>
+      <div class="res" id="res"></div>
+    </div>
+  </div>
+</section>
+
+<div class="win" id="win" role="dialog" aria-modal="true" aria-labelledby="wtitle">
+  <div class="wbox">
+    <h2 id="wtitle">Victory!</h2>
+    <div class="stars" id="wstars">★★★</div>
+    <p id="wtext"></p>
+    <div class="loot" id="loot" hidden></div>
+    <div class="acts">
+      <button class="btn go" id="wnext" type="button">Next monster</button>
+      <button class="btn" id="wequip" type="button" hidden>Equip it</button>
+      <button class="btn" id="wmap" type="button">Back to map</button>
+    </div>
+  </div>
+</div>
+
+<div class="win" id="gear" role="dialog" aria-modal="true" aria-labelledby="gtitle">
+  <div class="wbox gbox">
+    <div class="gtop"><div class="gprev" id="gprev"></div><div><h2 id="gtitle" style="text-align:left">Gear</h2><p style="margin:0">Bosses drop gear. Combos of 5 and 10 first-try wins unlock pets.</p></div></div>
+    <div id="slots"></div>
+    <div class="acts"><button class="btn go" id="gclose" type="button">Done</button></div>
+  </div>
+</div>
+
+<script type="application/json" id="st">{"xp":0,"mode":"learn","combo":0,"stars":{"learn":{},"arena":{}}}</script>
+<script type="application/json" id="schema">"CREATE TABLE departments(id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE employees(id INTEGER PRIMARY KEY, name TEXT, salary INTEGER, department_id INTEGER, manager_id INTEGER, hire_date TEXT);\nCREATE TABLE customers(id INTEGER PRIMARY KEY, name TEXT, email TEXT, city TEXT, signup_date TEXT);\nCREATE TABLE products(id INTEGER PRIMARY KEY, name TEXT, category TEXT, price REAL);\nCREATE TABLE orders(id INTEGER PRIMARY KEY, customer_id INTEGER, order_date TEXT, amount REAL, status TEXT);\nCREATE TABLE order_items(order_id INTEGER, product_id INTEGER, quantity INTEGER);\nCREATE TABLE logins(user_id INTEGER, login_date TEXT);\nCREATE TABLE weather(id INTEGER PRIMARY KEY, record_date TEXT, temperature INTEGER);\nINSERT INTO departments VALUES (1,'Engineering'),(2,'Sales'),(3,'Marketing'),(4,'Support'),(5,'Research');\nINSERT INTO employees VALUES (1,'Maya Chen',185000,1,NULL,'2016-03-01'),(2,'Omar Reyes',142000,1,1,'2018-07-15'),(3,'Lena Park',142000,1,1,'2019-02-11'),(4,'Tom Becker',118000,1,2,'2021-05-03'),(5,'Ana Silva',98000,1,2,'2023-01-09'),(6,'Raj Patel',125000,2,1,'2017-09-20'),(7,'Zoe Martin',131000,2,6,'2020-04-14'),(8,'Ben Okafor',76000,2,6,'2022-08-01'),(9,'Ivy Nguyen',76000,2,6,'2024-02-19'),(10,'Leo Rossi',68000,2,7,'2024-06-10'),(11,'Nora Kim',95000,3,1,'2019-11-04'),(12,'Sam Ortiz',72000,3,11,'2022-03-28'),(13,'Ella Wright',99000,3,11,'2021-10-12'),(14,'Kai Tanaka',58000,4,1,'2020-01-06'),(15,'Mia Lopez',61000,4,14,'2023-05-22'),(16,'Noah Fischer',54000,4,14,'2025-02-03');\nINSERT INTO customers VALUES (1,'Alex','alex41@gmail.com',NULL,'2024-09-21'),(2,'Jordan','jordan29@gmail.com',NULL,'2024-10-18'),(3,'Taylor','taylor74@outlook.com',NULL,'2024-12-25'),(4,'Casey','casey97@outlook.com',NULL,'2024-08-08'),(5,'Riley','riley79@gmail.com','Austin','2024-02-10'),(6,'Morgan','morgan58@gmail.com','Austin','2024-11-16'),(7,'Jamie','jamie27@yahoo.com','Denver','2024-05-12'),(8,'Avery','avery49@yahoo.com',NULL,'2024-11-03'),(9,'Quinn','quinn12@yahoo.com',NULL,'2024-09-10'),(10,'Drew','drew59@yahoo.com','Seattle','2024-11-23'),(11,'Skyler','skyler40@company.io','Austin','2024-12-12'),(12,'Reese','reese60@yahoo.com','Denver','2024-02-13'),(13,'Parker','parker71@company.io','Denver','2024-02-14'),(14,'Rowan','rowan97@company.io',NULL,'2024-08-13'),(15,'Emery','emery34@company.io','Denver','2024-10-16'),(16,'Hayden','hayden67@company.io','Austin','2024-10-08'),(17,'Blake','taylor74@outlook.com',NULL,'2024-11-04'),(18,'Logan','morgan58@gmail.com','Denver','2024-03-16');\nINSERT INTO products VALUES (1,'Trail Mix','Snacks',4.5),(2,'Protein Bar','Snacks',2.99),(3,'Dark Chocolate','Snacks',6.25),(4,'SQL Pocket Guide','Books',18.0),(5,'Python Crash Course','Books',35.0),(6,'Noise-Cancel Headphones','Electronics',199.0),(7,'USB-C Hub','Electronics',49.0),(8,'Mechanical Keyboard','Electronics',129.0),(9,'Desk Lamp','Home',39.0),(10,'Coffee Grinder','Home',89.0);\nINSERT INTO orders VALUES (1,1,'2025-03-04',670.0,'refunded'),(2,1,'2025-10-08',305.0,'refunded'),(3,2,'2025-01-17',178.0,'refunded'),(4,3,'2025-07-04',105.0,'completed'),(5,3,'2025-09-19',186.0,'refunded'),(6,3,'2025-06-12',395.97,'cancelled'),(7,3,'2025-09-21',276.75,'completed'),(8,5,'2025-05-17',207.97,'refunded'),(9,6,'2025-08-19',2.99,'completed'),(10,6,'2025-10-07',89.0,'completed'),(11,7,'2025-10-07',211.5,'cancelled'),(12,8,'2025-03-11',459.75,'completed'),(13,8,'2025-08-02',266.75,'refunded'),(14,8,'2025-09-24',49.0,'refunded'),(15,8,'2025-07-19',9.0,'cancelled'),(16,10,'2025-01-14',691.0,'completed'),(17,11,'2025-10-20',315.5,'completed'),(18,11,'2025-04-30',188.99,'refunded'),(19,11,'2025-01-24',379.5,'cancelled'),(20,11,'2025-01-11',39.0,'cancelled'),(21,12,'2025-03-24',229.5,'refunded'),(22,12,'2025-07-16',404.25,'completed'),(23,14,'2025-05-28',416.75,'completed'),(24,14,'2025-09-27',55.99,'refunded'),(25,14,'2025-11-27',186.0,'refunded'),(26,14,'2025-06-30',597.0,'cancelled'),(27,15,'2025-02-26',237.0,'completed'),(28,15,'2025-10-12',5.98,'completed'),(29,16,'2025-03-29',9.0,'cancelled'),(30,16,'2025-04-05',321.98,'completed'),(31,16,'2025-06-11',70.0,'completed'),(32,16,'2025-07-30',53.5,'completed'),(33,17,'2025-03-04',117.0,'refunded'),(34,17,'2025-06-29',267.0,'cancelled'),(35,17,'2025-11-01',152.98,'refunded'),(36,18,'2025-07-19',610.5,'completed'),(37,18,'2025-01-13',632.0,'completed'),(38,18,'2025-08-02',276.0,'completed');\nINSERT INTO order_items VALUES (1,8,3),(1,10,2),(1,5,3),(2,9,2),(2,8,1),(2,7,2),(3,10,2),(4,5,3),(5,7,3),(5,9,1),(6,2,3),(6,8,3),(7,8,2),(7,3,3),(8,6,1),(8,2,3),(9,2,1),(10,10,1),(11,6,1),(11,3,2),(12,4,3),(12,8,3),(12,3,3),(13,3,3),(13,10,2),(13,5,2),(14,7,1),(15,1,2),(16,8,2),(16,6,2),(16,5,1),(17,3,2),(17,10,3),(17,4,2),(18,2,1),(18,9,1),(18,7,3),(19,9,3),(19,1,1),(19,8,2),(20,9,1),(21,3,2),(21,7,3),(21,5,2),(22,3,1),(22,6,2),(23,3,3),(23,6,2),(24,5,1),(24,2,1),(24,4,1),(25,7,3),(25,9,1),(26,6,3),(27,5,3),(27,9,2),(27,4,3),(28,2,2),(29,1,2),(30,2,2),(30,9,3),(30,6,1),(31,5,2),(32,7,1),(32,1,1),(33,9,3),(34,8,2),(34,1,2),(35,7,3),(35,2,2),(36,6,3),(36,1,3),(37,6,3),(37,5,1),(38,10,3),(38,1,2);\nINSERT INTO logins VALUES (1,'2025-03-01'),(1,'2025-03-02'),(1,'2025-03-03'),(1,'2025-03-04'),(2,'2025-03-02'),(2,'2025-03-03'),(3,'2025-03-01'),(4,'2025-03-02'),(4,'2025-03-03'),(4,'2025-03-07'),(4,'2025-03-16'),(5,'2025-03-04'),(5,'2025-03-20'),(6,'2025-03-04'),(6,'2025-03-16'),(6,'2025-03-21'),(6,'2025-03-22'),(7,'2025-03-06'),(7,'2025-03-07'),(7,'2025-03-08'),(7,'2025-03-09'),(7,'2025-03-15'),(8,'2025-03-02'),(9,'2025-03-06'),(9,'2025-03-07'),(9,'2025-03-15'),(9,'2025-03-18'),(9,'2025-03-19'),(10,'2025-03-01'),(11,'2025-03-03'),(11,'2025-03-16'),(11,'2025-03-18'),(11,'2025-03-21'),(12,'2025-03-02');\nINSERT INTO weather VALUES (1,'2025-04-01',16),(2,'2025-04-02',14),(3,'2025-04-03',16),(4,'2025-04-04',13),(5,'2025-04-05',16),(6,'2025-04-06',20),(7,'2025-04-07',24),(8,'2025-04-08',26),(9,'2025-04-09',30),(11,'2025-04-11',28),(12,'2025-04-12',31),(13,'2025-04-13',33),(14,'2025-04-14',37);"</script>
+<script type="application/json" id="qs">[{"w": 0, "m": "Moss Slime", "p": "Recyclable and Low Fat Products", "q": "List the name and price of every product in the 'Snacks' category that costs less than 5.", "a": "SELECT name, price FROM products WHERE category = 'Snacks' AND price \u003c 5", "o": false, "h": "Two conditions joined with AND.", "tt": "Snacks under five? I ate them all. Prove it!"}, {"w": 0, "m": "Acid Slime", "p": "Find Customer Referee", "q": "Return the names of customers who do NOT live in Seattle. Customers with no city on file count too.", "a": "SELECT name FROM customers WHERE city IS NULL OR city \u003c> 'Seattle'", "o": false, "h": "city \u003c> 'Seattle' is never true when city is NULL. Add OR city IS NULL.", "tt": "Seattle-haters, assemble! Bet you forget the NULLs."}, {"w": 0, "m": "Goblin Scout", "p": "Top of the org chart", "q": "Find the employee who has no manager. Return their name.", "a": "SELECT name FROM employees WHERE manager_id IS NULL", "o": false, "h": "Use IS NULL, not = NULL.", "tt": "Nobody manages the boss. Can you even find her?"}, {"w": 0, "m": "Moss Slime", "p": "Big Countries", "q": "Return the id, amount and status of orders that are worth at least 300 OR were refunded.", "a": "SELECT id, amount, status FROM orders WHERE amount >= 300 OR status = 'refunded'", "o": false, "h": "WHERE ... OR ...", "tt": "Big orders or refunds... OR is my favourite word."}, {"w": 0, "m": "Goblin Chief", "boss": true, "p": "Find Users With Valid E-Mails", "q": "BOSS: Return the name and email of customers with a gmail.com address, sorted by name A to Z.", "a": "SELECT name, email FROM customers WHERE email LIKE '%@gmail.com' ORDER BY name", "o": true, "h": "LIKE '%@gmail.com' then ORDER BY name.", "tt": "Gmail users, alphabetised. One slip and you're slime food!", "phases": [{"q": "PHASE 2: Return the names of customers who signed up on or after 2024-06-01 and have no city on file.", "a": "SELECT name FROM customers WHERE signup_date >= '2024-06-01' AND city IS NULL", "o": false, "h": "Dates in YYYY-MM-DD text compare correctly with >=. Then AND city IS NULL.", "tt": "You got lucky. Dates and NULLs together now!"}]}, {"w": 1, "m": "Goblin Scout", "p": "Duplicate Emails", "q": "Find every email address that appears more than once in the customers table.", "a": "SELECT email FROM customers GROUP BY email HAVING COUNT(*) > 1", "o": false, "h": "GROUP BY email, then filter groups with HAVING COUNT(*) > 1.", "tt": "Same email, two faces. You'll never spot the twins!"}, {"w": 1, "m": "Acid Slime", "p": "Group and count", "q": "Count the orders in each status. Return status and the count.", "a": "SELECT status, COUNT(*) FROM orders GROUP BY status", "o": false, "h": "GROUP BY status with COUNT(*).", "tt": "Count my statuses, little hero."}, {"w": 1, "m": "Goblin Scout", "p": "Average per group", "q": "For each customer who has ordered, return customer_id and their average order amount rounded to 2 decimals.", "a": "SELECT customer_id, ROUND(AVG(amount), 2) FROM orders GROUP BY customer_id", "o": false, "h": "ROUND(AVG(amount), 2) with GROUP BY customer_id.", "tt": "Averages per customer? Round wrong and I win."}, {"w": 1, "m": "Moss Slime", "p": "Customer Placing the Largest Number of Orders", "q": "Which customer placed the most orders? Several customers may tie: return the customer_id of every one of them.", "a": "SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) = (SELECT MAX(c) FROM (SELECT COUNT(*) AS c FROM orders GROUP BY customer_id))", "o": false, "h": "ORDER BY ... LIMIT 1 would drop the ties. Use HAVING COUNT(*) = (the maximum count, found in a subquery).", "tt": "Most orders? There's a tie, and LIMIT 1 won't save you!"}, {"w": 1, "m": "Goblin Chief", "boss": true, "p": "HAVING with an aggregate", "q": "BOSS: Return department_id and the average salary (rounded to 0 decimals) for departments whose average salary is above 100000.", "a": "SELECT department_id, ROUND(AVG(salary), 0) FROM employees GROUP BY department_id HAVING AVG(salary) > 100000", "o": false, "h": "WHERE filters rows; HAVING filters groups.", "tt": "Rich departments only. WHERE can't touch an average!", "phases": [{"q": "PHASE 2: Return each order status and its total amount (rounded to 2 decimals), but only statuses whose total is above 1000.", "a": "SELECT status, ROUND(SUM(amount), 2) FROM orders GROUP BY status HAVING SUM(amount) > 1000", "o": false, "h": "GROUP BY status HAVING SUM(amount) > 1000", "tt": "My war chest! Only the big piles count!"}]}, {"w": 2, "m": "Bone Archer", "p": "Customers Who Never Order", "q": "Find customers who have never placed an order. Return their name.", "a": "SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL", "o": false, "h": "LEFT JOIN orders, keep rows where the order side IS NULL.", "tt": "Customers who never buy are ghosts, like me."}, {"w": 2, "m": "Bone Archer", "p": "Employees Earning More Than Their Managers", "q": "Find employees who earn more than their direct manager. Return the employee's name.", "a": "SELECT e.name FROM employees e JOIN employees m ON e.manager_id = m.id WHERE e.salary > m.salary", "o": false, "h": "Join employees to itself: e.manager_id = m.id.", "tt": "Some workers out-earn their bosses. Join me on myself!"}, {"w": 2, "m": "Ash Wraith", "p": "LEFT JOIN with zero counts", "q": "Return each department's name and its headcount. Include departments with nobody in them (headcount 0).", "a": "SELECT d.name, COUNT(e.id) FROM departments d LEFT JOIN employees e ON e.department_id = d.id GROUP BY d.id, d.name", "o": false, "h": "Start from departments, LEFT JOIN employees, COUNT(e.id) not COUNT(*).", "tt": "Empty departments still count. Zero is a number!"}, {"w": 2, "m": "Ash Wraith", "boss": true, "p": "Revenue by category", "q": "BOSS: For each product category, return the category and total revenue (quantity times price) from COMPLETED orders, highest revenue first. Round to 2 decimals.", "a": "SELECT p.category, ROUND(SUM(oi.quantity * p.price), 2) AS revenue FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id WHERE o.status = 'completed' GROUP BY p.category ORDER BY revenue DESC", "o": true, "h": "order_items JOIN orders JOIN products, filter status, GROUP BY category.", "tt": "Category revenue, completed only. Bones and numbers!", "phases": [{"q": "PHASE 2: Return the names of customers who placed orders but never had a single COMPLETED one.", "a": "SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.name HAVING SUM(CASE WHEN o.status = 'completed' THEN 1 ELSE 0 END) = 0", "o": false, "h": "JOIN orders, GROUP BY customer, HAVING the count of completed orders = 0 (SUM of a CASE works).", "tt": "Some customers never finish a purchase. Find the restless ones!"}]}, {"w": 3, "m": "Lava Golem", "p": "Second Highest Salary", "q": "Return the second highest DISTINCT salary in the company.", "a": "SELECT MAX(salary) FROM employees WHERE salary \u003c (SELECT MAX(salary) FROM employees)", "o": false, "h": "The max of all salaries below the max. Or DISTINCT + ORDER BY + LIMIT 1 OFFSET 1.", "tt": "Second highest salary... the classic trap awaits."}, {"w": 3, "m": "Lava Golem", "p": "Department Highest Salary", "q": "Find the employees who earn the highest salary in their department (ties included). Return department name, employee name and salary.", "a": "SELECT d.name, e.name, e.salary FROM employees e JOIN departments d ON d.id = e.department_id WHERE e.salary = (SELECT MAX(salary) FROM employees e2 WHERE e2.department_id = e.department_id)", "o": false, "h": "A correlated subquery: MAX(salary) for the same department_id.", "tt": "Top earner per department. Ties included, fool!"}, {"w": 3, "m": "Arc Golem", "p": "Compare with an average", "q": "Return the names of employees who earn more than the company's average salary.", "a": "SELECT name FROM employees WHERE salary > (SELECT AVG(salary) FROM employees)", "o": false, "h": "WHERE salary > (SELECT AVG(salary) FROM employees)", "tt": "Above average? You're below it."}, {"w": 3, "m": "Lava Golem", "boss": true, "p": "CTE: above-average spenders", "q": "BOSS: Consider only COMPLETED orders. Return the names of customers whose total spending is above the average total spending of customers with completed orders.", "a": "WITH t AS (SELECT customer_id, SUM(amount) AS total FROM orders WHERE status = 'completed' GROUP BY customer_id) SELECT c.name FROM t JOIN customers c ON c.id = t.customer_id WHERE t.total > (SELECT AVG(total) FROM t)", "o": false, "h": "WITH t AS (per-customer totals) then compare each total with (SELECT AVG(total) FROM t).", "tt": "A CTE? You'll need one to survive me!", "phases": [{"q": "PHASE 2: Return the name of the department with the highest total salary bill.", "a": "SELECT d.name FROM employees e JOIN departments d ON d.id = e.department_id GROUP BY d.id, d.name ORDER BY SUM(e.salary) DESC LIMIT 1", "o": true, "h": "JOIN, GROUP BY department, ORDER BY SUM(salary) DESC, LIMIT 1.", "tt": "The lava rises! Which department burns the most money?"}]}, {"w": 4, "m": "Ash Wraith", "p": "Rising Temperature", "q": "Return the id of every day that was warmer than the previous calendar day. Careful: one date is missing, so compare dates, not ids.", "a": "SELECT w1.id FROM weather w1 JOIN weather w2 ON w1.record_date = date(w2.record_date, '+1 day') WHERE w1.temperature > w2.temperature", "o": false, "h": "Self join where w1.record_date = date(w2.record_date, '+1 day').", "tt": "One day is missing. Compare ids and I strike!"}, {"w": 4, "m": "Arc Golem", "p": "Monthly revenue", "q": "Return each month (format YYYY-MM) and the total amount of COMPLETED orders that month, earliest month first. Round to 2 decimals.", "a": "SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(amount), 2) FROM orders WHERE status = 'completed' GROUP BY month ORDER BY month", "o": true, "h": "strftime('%Y-%m', order_date) or substr(order_date, 1, 7).", "tt": "Month by month, the gears grind on."}, {"w": 4, "m": "Arc Golem", "p": "Game Play Analysis I", "q": "Return each customer_id with the date of their first order.", "a": "SELECT customer_id, MIN(order_date) FROM orders GROUP BY customer_id", "o": false, "h": "MIN works on YYYY-MM-DD text dates too.", "tt": "First orders only. Can you MIN?"}, {"w": 4, "m": "Arc Golem", "boss": true, "p": "Consecutive Numbers", "q": "BOSS: Find users who logged in on at least 3 consecutive days. Return user_id (no duplicates).", "a": "SELECT DISTINCT a.user_id FROM logins a JOIN logins b ON b.user_id = a.user_id AND b.login_date = date(a.login_date, '+1 day') JOIN logins c ON c.user_id = a.user_id AND c.login_date = date(a.login_date, '+2 day')", "o": false, "h": "Join logins to itself twice: day+1 and day+2. Or use LAG/LEAD.", "tt": "Three days in a row? I log in every day!", "phases": [{"q": "PHASE 2: For each user, return user_id and the number of DISTINCT days they logged in during March 2025.", "a": "SELECT user_id, COUNT(DISTINCT login_date) FROM logins WHERE login_date BETWEEN '2025-03-01' AND '2025-03-31' GROUP BY user_id", "o": false, "h": "WHERE login_date BETWEEN '2025-03-01' AND '2025-03-31', then COUNT(DISTINCT login_date).", "tt": "Tick tock! Count the days before the bell tolls!"}]}, {"w": 5, "m": "Ember Drake", "p": "Rank Scores", "q": "Rank employees by salary, highest first, with no gaps in the ranking (equal salaries share a rank). Return name, salary and rank.", "a": "SELECT name, salary, DENSE_RANK() OVER (ORDER BY salary DESC) FROM employees", "o": false, "h": "DENSE_RANK() OVER (ORDER BY salary DESC)", "tt": "Dense rank: no gaps, no mercy."}, {"w": 5, "m": "Ember Drake", "p": "Running total", "q": "For every order, return customer_id, order_date, amount and that customer's running total of amount, ordered by date (break ties by order id).", "a": "SELECT customer_id, order_date, amount, ROUND(SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date, id), 2) FROM orders", "o": false, "h": "SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date, id)", "tt": "Running totals burn like my fire!"}, {"w": 5, "m": "Ember Drake", "p": "Department Top Three Salaries", "q": "Return the employees whose salary is among the top 3 DISTINCT salaries of their department: department name, employee name, salary.", "a": "SELECT dname, name, salary FROM (SELECT d.name AS dname, e.name, e.salary, DENSE_RANK() OVER (PARTITION BY e.department_id ORDER BY e.salary DESC) AS r FROM employees e JOIN departments d ON d.id = e.department_id) WHERE r \u003c= 3", "o": false, "h": "DENSE_RANK() partitioned by department in a subquery, keep r \u003c= 3.", "tt": "Top three salaries per department. Can you handle the ties?"}, {"w": 5, "m": "Ancient Wyrm", "boss": true, "p": "Game Play Analysis IV", "q": "FINAL BOSS: What fraction of users logged in again on the day right after their FIRST login? Return one number rounded to 2 decimals.", "a": "WITH f AS (SELECT user_id, MIN(login_date) AS d FROM logins GROUP BY user_id) SELECT ROUND(1.0 * COUNT(l.user_id) / (SELECT COUNT(*) FROM f), 2) FROM f LEFT JOIN logins l ON l.user_id = f.user_id AND l.login_date = date(f.d, '+1 day')", "o": false, "h": "Find each user's first login with MIN, check for a login on date(first, '+1 day'), divide by the number of users. Multiply by 1.0 to avoid integer division.", "tt": "Day-one retention. Few return. Will YOU?", "phases": [{"q": "PHASE 2: Return each customer's latest order: customer_id, order_date and amount. If two orders share the latest date, return both.", "a": "SELECT customer_id, order_date, amount FROM (SELECT customer_id, order_date, amount, RANK() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS r FROM orders) WHERE r = 1", "o": false, "h": "RANK() OVER (PARTITION BY customer_id ORDER BY order_date DESC), keep r = 1.", "tt": "You wound me?! Feel the fire of the latest orders!"}, {"q": "FINAL PHASE: Which customer has the second highest total of COMPLETED order amounts? Return their customer_id.", "a": "SELECT customer_id FROM (SELECT customer_id, DENSE_RANK() OVER (ORDER BY SUM(amount) DESC) AS r FROM orders WHERE status = 'completed' GROUP BY customer_id) WHERE r = 2", "o": false, "h": "GROUP BY customer_id, then DENSE_RANK() OVER (ORDER BY SUM(amount) DESC) in a subquery, keep r = 2.", "tt": "My final form! Second place is all you'll ever be!"}]}, {"w": 6, "lang": "py", "m": "Acid Slime", "p": "Select rows and columns", "q": "Return a DataFrame with the name and email of customers who live in Austin.", "a": "result = customers.loc[customers['city'] == 'Austin', ['name', 'email']]", "o": false, "h": "df.loc[condition, ['col1', 'col2']]", "tt": "pandas? Python? I'll squash your DataFrame!"}, {"w": 6, "lang": "py", "m": "Moss Slime", "p": "value_counts", "q": "How many orders are there in each status? Return a Series or DataFrame (status, count).", "a": "result = orders['status'].value_counts()", "o": false, "h": "orders['status'].value_counts()", "tt": "value_counts me if you can!"}, {"w": 6, "lang": "py", "m": "Goblin Scout", "p": "Handle missing values", "q": "Fill missing cities with 'Unknown', then count customers per city (city, count).", "a": "result = customers['city'].fillna('Unknown').value_counts()", "o": false, "h": ".fillna('Unknown') then .value_counts()", "tt": "Missing cities, missing courage."}, {"w": 6, "lang": "py", "m": "Bone Archer", "p": "Delete Duplicate Emails", "q": "Drop duplicate emails, keeping the customer with the smallest id. Return the remaining customers' id and email.", "a": "result = customers.sort_values('id').drop_duplicates('email')[['id', 'email']]", "o": false, "h": "sort_values('id') then drop_duplicates('email')", "tt": "Duplicates hide in my bones!"}, {"w": 6, "lang": "py", "m": "Lava Golem", "p": "merge + groupby", "q": "Return the average salary for each department NAME, rounded to 2 decimals (department name, average).", "a": "result = employees.merge(departments, left_on='department_id', right_on='id', suffixes=('', '_d')).groupby('name_d')['salary'].mean().round(2)", "o": false, "h": "employees.merge(departments, left_on='department_id', right_on='id'), then groupby the department name column.", "tt": "merge... then groupby... you'll get lost."}, {"w": 6, "lang": "py", "m": "Arc Golem", "p": "pivot_table", "q": "Build a pivot table: one row per month (YYYY-MM), one column per order status (alphabetical, pandas' default), values = total amount, missing cells = 0. Round to 2 decimals.", "a": "result = orders.assign(month=orders['order_date'].str[:7]).pivot_table(index='month', columns='status', values='amount', aggfunc='sum', fill_value=0).round(2)", "o": false, "h": "Make a month column with .str[:7], then pivot_table(index='month', columns='status', values='amount', aggfunc='sum', fill_value=0).", "tt": "Pivot? I'll pivot you into the swamp!"}, {"w": 6, "lang": "py", "m": "Goblin Chief", "boss": true, "p": "Customers Who Never Order (pandas)", "q": "BOSS: Find customers who never placed an order, in pandas. Return a DataFrame with their names.", "a": "result = customers.loc[~customers['id'].isin(orders['customer_id']), ['name']]", "o": false, "h": "~customers['id'].isin(orders['customer_id'])", "tt": "Customers who never order... with no SQL. Ha!", "phases": [{"q": "PHASE 2: How many orders were placed in each month (YYYY-MM)? Return a Series or DataFrame (month, count).", "a": "result = orders['order_date'].str[:7].value_counts()", "o": false, "h": "orders['order_date'].str[:7].value_counts()", "tt": "Grr! Count my months, Python hero!", "lang": "py"}]}]</script>
+<script type="application/json" id="learn">[{"w": 0, "m": "Moss Slime", "t": "SELECT: pick columns", "e": "Every query starts with SELECT (which columns you want) and FROM (which table). Separate columns with commas.", "x": "SELECT name, category FROM products", "q": "Show the name and salary of every employee.", "a": "SELECT name, salary FROM employees", "o": false, "h": "SELECT name, salary FROM employees", "tt": "SELECT? Blub. Pick your columns, hero."}, {"w": 0, "m": "Moss Slime", "t": "SELECT * and LIMIT", "e": "SELECT * means every column. LIMIT n keeps only the first n rows, handy for peeking at a big table.", "x": "SELECT * FROM orders LIMIT 3", "q": "Show every column of the first 5 rows of the customers table.", "a": "SELECT * FROM customers LIMIT 5", "o": true, "h": "SELECT * FROM customers LIMIT 5", "tt": "Peek at five rows... if you dare."}, {"w": 0, "m": "Acid Slime", "t": "WHERE with numbers", "e": "WHERE keeps only the rows that pass a test. Compare numbers with =, \u003c>, \u003c, >, \u003c= and >=.", "x": "SELECT name, price FROM products WHERE price > 100", "q": "Show the name and salary of employees who earn more than 120000.", "a": "SELECT name, salary FROM employees WHERE salary > 120000", "o": false, "h": "WHERE salary > 120000", "tt": "Rich employees only. Can you WHERE?"}, {"w": 0, "m": "Acid Slime", "t": "WHERE with text", "e": "Text values go inside single quotes. Matching is exact, including capital letters.", "x": "SELECT name FROM customers WHERE city = 'Denver'", "q": "Show the name and price of products in the 'Electronics' category.", "a": "SELECT name, price FROM products WHERE category = 'Electronics'", "o": false, "h": "WHERE category = 'Electronics'", "tt": "Text needs quotes! Forget them and I bounce."}, {"w": 0, "m": "Goblin Scout", "boss": true, "t": "AND / OR", "e": "AND needs both tests to pass; OR needs at least one. Use brackets when you mix them.", "x": "SELECT name, price FROM products WHERE category = 'Home' AND price \u003c 50", "q": "BOSS: Show the id and amount of orders that are 'completed' AND worth more than 200.", "a": "SELECT id, amount FROM orders WHERE status = 'completed' AND amount > 200", "o": false, "h": "WHERE status = 'completed' AND amount > 200", "tt": "Completed AND big. Both, or nothing!", "phases": [{"q": "PHASE 2: Show the names of products that are in 'Snacks' OR cost more than 100.", "a": "SELECT name FROM products WHERE category = 'Snacks' OR price > 100", "o": false, "h": "WHERE category = 'Snacks' OR price > 100", "tt": "One more! This time OR!"}]}, {"w": 1, "m": "Goblin Scout", "t": "IN and BETWEEN", "e": "IN ('a','b') matches any value in a list. BETWEEN x AND y matches a range, both ends included.", "x": "SELECT name, price FROM products WHERE price BETWEEN 10 AND 50", "q": "Show the names of customers who live in 'Austin' or 'Denver'. Use IN.", "a": "SELECT name FROM customers WHERE city IN ('Austin', 'Denver')", "o": false, "h": "WHERE city IN ('Austin', 'Denver')", "tt": "Austin or Denver. IN or out!"}, {"w": 1, "m": "Acid Slime", "t": "LIKE patterns", "e": "LIKE matches text patterns. % stands for any run of characters, _ for exactly one.", "x": "SELECT name FROM products WHERE name LIKE '%Bar%'", "q": "Show the names of employees whose name starts with 'M'.", "a": "SELECT name FROM employees WHERE name LIKE 'M%'", "o": false, "h": "LIKE 'M%'", "tt": "Names starting with M... a mystery!"}, {"w": 1, "m": "Goblin Scout", "t": "IS NULL", "e": "NULL means 'no value'. Nothing equals NULL, not even NULL, so = NULL never matches. Use IS NULL or IS NOT NULL.", "x": "SELECT name FROM employees WHERE manager_id IS NOT NULL LIMIT 3", "q": "Show the names of customers whose city is missing.", "a": "SELECT name FROM customers WHERE city IS NULL", "o": false, "h": "WHERE city IS NULL", "tt": "Missing cities! Don't you dare use = NULL."}, {"w": 1, "m": "Goblin Chief", "boss": true, "t": "ORDER BY", "e": "ORDER BY sorts the result, ascending by default. Add DESC for highest first. LIMIT after ORDER BY gives you a top-N list.", "x": "SELECT name, price FROM products ORDER BY price DESC LIMIT 2", "q": "BOSS: Show the name and salary of the 3 lowest-paid employees, lowest first.", "a": "SELECT name, salary FROM employees ORDER BY salary LIMIT 3", "o": true, "h": "ORDER BY salary (ascending) then LIMIT 3", "tt": "Lowest paid first. Sort it out!", "phases": [{"q": "PHASE 2: Show the name and hire_date of the 2 most recently hired employees, newest first.", "a": "SELECT name, hire_date FROM employees ORDER BY hire_date DESC LIMIT 2", "o": true, "h": "ORDER BY hire_date DESC LIMIT 2", "tt": "Newest first! Can you flip the order?"}]}, {"w": 2, "m": "Bone Archer", "t": "COUNT, SUM, AVG", "e": "Aggregate functions squash many rows into one number: COUNT(*) counts rows, SUM adds, AVG averages, MIN and MAX find the extremes.", "x": "SELECT COUNT(*), MAX(price) FROM products", "q": "What is the total amount of all orders? Return one number.", "a": "SELECT SUM(amount) FROM orders", "o": false, "h": "SELECT SUM(amount) FROM orders", "tt": "Add it all up. SUM, if you can!"}, {"w": 2, "m": "Bone Archer", "t": "GROUP BY", "e": "GROUP BY splits rows into groups and runs the aggregate once per group. Put the grouping column in SELECT too.", "x": "SELECT category, COUNT(*) FROM products GROUP BY category", "q": "Show each department_id and how many employees it has.", "a": "SELECT department_id, COUNT(*) FROM employees GROUP BY department_id", "o": false, "h": "GROUP BY department_id with COUNT(*)", "tt": "Group them, count them, fear them."}, {"w": 2, "m": "Ash Wraith", "boss": true, "t": "HAVING", "e": "WHERE filters rows before grouping. HAVING filters groups after grouping, so it can use aggregates like COUNT(*).", "x": "SELECT category, COUNT(*) FROM products GROUP BY category HAVING COUNT(*) >= 3", "q": "BOSS: Show the customer_id of customers who placed 3 or more orders, with their order count.", "a": "SELECT customer_id, COUNT(*) FROM orders GROUP BY customer_id HAVING COUNT(*) >= 3", "o": false, "h": "GROUP BY customer_id HAVING COUNT(*) >= 3", "tt": "WHERE won't help you here. HAVING!", "phases": [{"q": "PHASE 2: Show each product category and its average price (rounded to 2), only categories whose average price is above 20.", "a": "SELECT category, ROUND(AVG(price), 2) FROM products GROUP BY category HAVING AVG(price) > 20", "o": false, "h": "GROUP BY category HAVING AVG(price) > 20", "tt": "Averages now! HAVING again!"}]}, {"w": 3, "m": "Lava Golem", "t": "JOIN", "e": "JOIN puts two tables side by side wherever the ON condition matches. Give tables short aliases (e for employees, d for departments) to keep it readable.", "x": "SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id LIMIT 3", "q": "Show each employee's name with their department's name.", "a": "SELECT e.name, d.name FROM employees e JOIN departments d ON d.id = e.department_id", "o": false, "h": "employees e JOIN departments d ON d.id = e.department_id", "tt": "Join two tables? I'll break the bond!"}, {"w": 3, "m": "Lava Golem", "t": "LEFT JOIN", "e": "LEFT JOIN keeps every row from the left table even when nothing matches; the right side is then NULL. That is how you find 'missing' things.", "x": "SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.department_id = d.id WHERE e.id IS NULL", "q": "Show every customer's name and the id of each of their orders. Customers with no orders should still appear (with NULL).", "a": "SELECT c.name, o.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id", "o": false, "h": "customers c LEFT JOIN orders o ON o.customer_id = c.id", "tt": "LEFT JOIN keeps everyone... even the lonely."}, {"w": 3, "m": "Arc Golem", "t": "Subqueries", "e": "A query inside brackets can stand in for a value. The inner query runs first, then the outer one uses its result.", "x": "SELECT name, price FROM products WHERE price = (SELECT MAX(price) FROM products)", "q": "Show the name of the employee with the lowest salary, using a subquery.", "a": "SELECT name FROM employees WHERE salary = (SELECT MIN(salary) FROM employees)", "o": false, "h": "WHERE salary = (SELECT MIN(salary) FROM employees)", "tt": "A query inside a query? Dizzy yet?"}, {"w": 3, "m": "Ember Drake", "boss": true, "t": "Window functions", "e": "A window function adds a value to every row without collapsing rows. ROW_NUMBER() OVER (ORDER BY x) numbers rows; PARTITION BY restarts the count per group.", "x": "SELECT name, price, ROW_NUMBER() OVER (ORDER BY price DESC) FROM products", "q": "BOSS: Show each employee's name, department_id and salary, plus their salary rank inside their department (1 = highest), using RANK().", "a": "SELECT name, department_id, salary, RANK() OVER (PARTITION BY department_id ORDER BY salary DESC) FROM employees", "o": false, "h": "RANK() OVER (PARTITION BY department_id ORDER BY salary DESC)", "tt": "Windows! Rank them without collapsing!", "phases": [{"q": "PHASE 2: Number each customer's orders by date with ROW_NUMBER(): customer_id, order_date, row number (break ties by id).", "a": "SELECT customer_id, order_date, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, id) FROM orders", "o": false, "h": "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, id)", "tt": "Roar! Number them all!"}]}, {"w": 4, "lang": "py", "m": "Moss Slime", "t": "pandas: pick columns", "e": "Every table is a DataFrame. df['col'] gives one column (a Series); df[['a', 'b']] with double brackets gives a smaller DataFrame. Put your answer in result.", "x": "result = products[['name', 'price']]", "q": "Return a DataFrame with the name and salary of every employee.", "a": "result = employees[['name', 'salary']]", "o": false, "h": "result = employees[['name', 'salary']]", "tt": "Two columns, double brackets. Easy? Blub."}, {"w": 4, "lang": "py", "m": "Acid Slime", "t": "pandas: filter rows", "e": "A comparison like df['price'] > 100 gives True/False per row. Put it inside df[...] to keep the True rows. Combine tests with & and |, each in brackets.", "x": "result = products[products['price'] > 100]", "q": "Return every column of the employees who earn more than 120000.", "a": "result = employees[employees['salary'] > 120000]", "o": false, "h": "employees[employees['salary'] > 120000]", "tt": "Filter the rich ones. Brackets matter!"}, {"w": 4, "lang": "py", "m": "Goblin Scout", "t": "pandas: sort and head", "e": "sort_values('col') sorts ascending; add ascending=False for highest first. .head(n) keeps the first n rows.", "x": "result = products.sort_values('price', ascending=False).head(2)", "q": "Return the id and amount of the 3 biggest orders, biggest first.", "a": "result = orders.sort_values('amount', ascending=False).head(3)[['id', 'amount']]", "o": true, "h": "orders.sort_values('amount', ascending=False).head(3)[['id', 'amount']]", "tt": "Sort and head. Biggest orders first!"}, {"w": 4, "lang": "py", "m": "Bone Archer", "t": "pandas: groupby", "e": "df.groupby('col')['other'].sum() is SQL's GROUP BY. Swap sum for mean, count, max and so on. The group becomes the index; that's fine here.", "x": "result = products.groupby('category')['price'].mean()", "q": "Return the total order amount per customer_id.", "a": "result = orders.groupby('customer_id')['amount'].sum()", "o": false, "h": "orders.groupby('customer_id')['amount'].sum()", "tt": "groupby... sum... I'm getting sleepy."}, {"w": 4, "lang": "py", "m": "Goblin Chief", "boss": true, "t": "pandas: merge", "e": "df.merge(other, left_on='a', right_on='b') is SQL's JOIN. When both tables have a column with the same name, pandas adds _x and _y to tell them apart.", "x": "result = orders.merge(customers, left_on='customer_id', right_on='id')[['id_x', 'name', 'amount']].head(3)", "q": "BOSS: Return each employee's name with their department's name (two columns).", "a": "result = employees.merge(departments, left_on='department_id', right_on='id')[['name_x', 'name_y']]", "o": false, "h": "employees.merge(departments, left_on='department_id', right_on='id'), then pick name_x and name_y.", "tt": "merge me if you can! _x and _y await.", "phases": [{"q": "PHASE 2: Return each order's id and the customer's name (two columns).", "a": "result = orders.merge(customers, left_on='customer_id', right_on='id')[['id_x', 'name']]", "o": false, "h": "orders.merge(customers, left_on='customer_id', right_on='id')[['id_x', 'name']]", "tt": "Merge again! Orders and customers this time!", "lang": "py"}]}]</script>
+<script type="text/plain" id="judgepy">import json, io, contextlib
+import pandas as pd
+
+TABLES = {}
+
+def load_tables(payload):
+    for name, t in json.loads(payload).items():
+        TABLES[name] = pd.DataFrame(t["values"], columns=t["columns"])
+
+def _cell(v):
+    if v is None:
+        return None
+    try:
+        if pd.isna(v):
+            return None
+    except (TypeError, ValueError):
+        pass
+    if hasattr(v, "item"):
+        v = v.item()
+    if isinstance(v, float):
+        v = round(v, 2)
+        if v == int(v):
+            v = int(v)
+    return v
+
+def _frame(x):
+    if isinstance(x, pd.Series):
+        x = x.to_frame()
+    if not isinstance(x, pd.DataFrame):
+        return pd.DataFrame([[x]], columns=["value"])
+    if isinstance(x.columns, pd.MultiIndex):
+        x.columns = ["_".join(map(str, c)) for c in x.columns]
+    named = isinstance(x.index, pd.MultiIndex) or x.index.name is not None
+    return x.reset_index() if named else x.reset_index(drop=True)
+
+def run(code):
+    ns = {"pd": pd}
+    ns.update({k: v.copy() for k, v in TABLES.items()})
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        exec(code, ns)
+    if "result" not in ns:
+        raise NameError("Put your answer in a variable called result, e.g. result = df[...]")
+    df = _frame(ns["result"])
+    return json.dumps({"out": buf.getvalue()[-4000:], "columns": [str(c) for c in df.columns],
+                       "values": [[_cell(v) for v in row] for row in df.itertuples(index=False, name=None)]}, default=str)
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-asm.min.js"></script>
+<script>
+{
+const SRC = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const PYODIDE = 'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/';
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const SCHEMA = JSON.parse($('schema').textContent);
+const ARENA_QS = JSON.parse($('qs').textContent);
+const LEARN_QS = JSON.parse($('learn').textContent);
+const JUDGE = $('judgepy').textContent;
+
+// ---------- world ----------
+const ARENA_ZONES = [
+  {n:'Filter Forest', t:'SELECT · WHERE · NULL traps', sky:['#173a2c','#0f241d'], g:'#2f6b3a', fx:'tree'},
+  {n:'Goblin Camp', t:'GROUP BY · HAVING · aggregates', sky:['#3a2e17','#211a0e'], g:'#6b5a2f', fx:'tent'},
+  {n:'Bone Yard', t:'JOIN · LEFT JOIN · self join', sky:['#262a3a','#14161f'], g:'#4a4d5c', fx:'grave'},
+  {n:'Lava Cave', t:'Subqueries · CTEs', sky:['#3a1a12','#1f0d09'], g:'#6b2f1f', fx:'rock'},
+  {n:'Clock Tower', t:'Dates · consecutive days', sky:['#1d3340','#0f1c24'], g:'#3a5566', fx:'tower'},
+  {n:'Dragon Volcano', t:'Window functions', sky:['#40160f','#200805'], g:'#5a1f12', fx:'volcano'},
+  {n:'Python Swamp', t:'pandas: filter · group · merge · pivot', sky:['#1f3a1d','#0c1a0b'], g:'#35532a', fx:'swamp'}
+];
+const LEARN_ZONES = [
+  {n:'Rookie Meadow', t:'SELECT · WHERE · AND / OR', sky:['#2a5a3a','#163322'], g:'#4f8a3a', fx:'tree'},
+  {n:'Sorting Stream', t:'IN · LIKE · NULL · ORDER BY', sky:['#1f4a5a','#10262f'], g:'#3a6f6a', fx:'swamp'},
+  {n:'Counting Caves', t:'COUNT · GROUP BY · HAVING', sky:['#3a2e22','#1c150e'], g:'#5c4a33', fx:'rock'},
+  {n:'Bridge of Joins', t:'JOIN · subqueries · windows', sky:['#2f2a45','#16141f'], g:'#4a4560', fx:'tower'},
+  {n:'Pandas Pond', t:'pandas basics', sky:['#1f3a1d','#0c1a0b'], g:'#35532a', fx:'swamp'}
+];
+const MODES = {
+  learn: {qs: LEARN_QS, zones: LEARN_ZONES, title: 'Learn a concept, then beat the monster.', lead: 'Each level opens with a short lesson and an example you can run. Then you get an easy task that uses it. Monsters here hit softly, hints are free, and the answer appears after two misses.'},
+  arena: {qs: ARENA_QS, zones: ARENA_ZONES, title: 'Clear seven zones. Slay the Ancient Wyrm.', lead: 'Every monster is a classic SQL or pandas interview question, rewritten for one small company database. Bosses have several phases. Test runs are free; a wrong strike gets hit back hard.'}
+};
+let QS = ARENA_QS, ZONES = ARENA_ZONES;
+const MON = {
+  'Moss Slime':['slime','#6fcf4a'], 'Acid Slime':['slime','#c6e34a'],
+  'Goblin Scout':['goblin','#7bb35a'], 'Goblin Chief':['goblin','#4f8f3a'],
+  'Bone Archer':['skel','#e8e4d4'], 'Ash Wraith':['ghost','#a9b8d6'],
+  'Lava Golem':['golem','#c4542b'], 'Arc Golem':['golem','#4aa7c4'],
+  'Ember Drake':['dragon','#e0582e'], 'Ancient Wyrm':['dragon','#9b2f2f']
+};
+const DEFEAT = {slime:'Blub... splat.', goblin:'Not my gold!', skel:'My bones... rattled!', ghost:"I'll haunt your queries...", golem:'Systems... failing...', dragon:'Impossible... a mere coder!'};
+const AMBIENT = {tree:'fly', swamp:'fly', tent:'dust', grave:'wisp', rock:'ember', tower:'fog', volcano:'ember'};
+const isPy = q => q.lang === 'py';
+
+// ---------- gear ----------
+const ITEMS = {
+  helm: {iron:'Iron Helm', horned:'Horned Helm', wizard:'Wizard Hat', crown:'Data Crown'},
+  weapon: {sword:'Steel Sword', staff:'Query Staff', frost:'Frost Blade', axe:'Join Axe', flame:'Flame Sword'},
+  cape: {red:'Red Cape', blue:'Sky Cape', shadow:'Shadow Cape', gold:'Golden Cape'},
+  pet: {none:'No pet', slime:'Pet Slime', panda:'Baby Panda', cat:'Combo Cat', drake:'Baby Drake'}
+};
+const DROPS = {'learn:4':'cape:blue', 'learn:8':'weapon:staff', 'learn:11':'helm:horned', 'learn:15':'weapon:frost', 'learn:20':'pet:slime',
+  'arena:4':'cape:shadow', 'arena:9':'weapon:axe', 'arena:13':'helm:wizard', 'arena:17':'cape:gold', 'arena:21':'weapon:flame', 'arena:25':'helm:crown', 'arena:32':'pet:panda'};
+const COMBO_DROPS = {5:'pet:cat', 10:'pet:drake'};
+const SOURCE = {};
+for (const [k,v] of Object.entries(DROPS)) { const [m,i] = k.split(':'); const zs = MODES[m].zones, q = MODES[m].qs[+i]; SOURCE[v] = `Boss of ${zs[q.w].n}`; }
+for (const [n,v] of Object.entries(COMBO_DROPS)) SOURCE[v] = `Reach a ${n}× combo`;
+const CAPE = {red:'#b0453a', blue:'#3a8fd6', shadow:'#2f2748', gold:'#d9a520'};
+
+function heroSvg(eq){
+  const helm = {
+    iron:'<path d="M34 42 Q36 24 50 24 Q64 24 66 42 L62 36 L50 32 L38 36 Z" fill="#c9ccd6"/><rect x="47" y="24" width="6" height="12" fill="#9aa0ad"/>',
+    horned:'<path d="M36 32 Q22 26 25 12 Q31 23 40 27 Z M64 32 Q78 26 75 12 Q69 23 60 27 Z" fill="#f1ead6"/><path d="M34 42 Q36 24 50 24 Q64 24 66 42 L62 36 L50 32 L38 36 Z" fill="#9aa3b5"/>',
+    wizard:'<path d="M33 38 L67 38 L59 33 L54 4 L41 33 Z" fill="#2e4f9e"/><rect x="30" y="35" width="40" height="6" rx="3" fill="#1f3a7a"/><path d="M51 16 l2 4 4 1 -3 3 1 4 -4 -2 -4 2 1 -4 -3 -3 4 -1z" fill="#ffd23f"/>',
+    crown:'<path d="M35 41 Q36 28 50 28 Q64 28 65 41 L60 36 L40 36 Z" fill="#6b4226"/><path d="M36 31 L40 17 L45 25 L50 12 L55 25 L60 17 L64 31 Z" fill="#ffd23f" stroke="#8a6a10" stroke-width="1.5"/><circle cx="50" cy="26" r="2.5" fill="#ff5a4e"/>'
+  }[eq.helm];
+  const handle = '<path d="M64 70 L74 76" stroke="#8a5a2b" stroke-width="5"/><path d="M62 66 L76 76" stroke="#ffd23f" stroke-width="3"/>';
+  const weapon = {
+    sword: handle + '<path d="M68 70 L92 34" stroke="#e6edf3" stroke-width="5" stroke-linecap="round"/>',
+    frost: handle + '<path d="M68 70 L92 34" stroke="#9fe3ff" stroke-width="6" stroke-linecap="round"/><path d="M90 30 l4 -6 2 7 z" fill="#dff7ff"/>',
+    flame: handle + '<path d="M68 70 L91 35" stroke="#ff7a2e" stroke-width="6" stroke-linecap="round"/><path class="flametip" d="M91 35 Q99 26 92 16 Q94 26 86 30 Z" fill="#ffd23f"/>',
+    axe: '<path d="M66 78 L88 30" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><path d="M83 30 Q101 30 94 50 L86 42 Z" fill="#b8bfca"/><path d="M86 42 L94 50" stroke="#7d8591" stroke-width="2"/>',
+    staff: '<path d="M68 82 L84 24" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><circle class="orb" cx="85" cy="20" r="7" fill="#7fd9ff"/><circle cx="83" cy="18" r="2" fill="#fff"/>'
+  }[eq.weapon];
+  return `<svg viewBox="0 0 100 100" width="100%" style="overflow:visible"><ellipse cx="50" cy="96" rx="26" ry="4" fill="#000" opacity=".35"/>`+
+    `<g class="cape"><path d="M38 60 Q16 72 26 92 L44 88 L42 62 Z" fill="${CAPE[eq.cape]}"/></g>`+
+    `<g class="hb"><path d="M34 94 L38 62 H62 L66 94 Z" fill="#3a6fc4"/><path d="M38 62 H62 L60 74 H40 Z" fill="#000" opacity=".2"/><rect x="36" y="58" width="28" height="8" fill="#ffd23f"/><circle cx="50" cy="44" r="15" fill="#f2c9a0"/><g class="eyes"><circle cx="45" cy="46" r="2" fill="#222"/><circle cx="56" cy="46" r="2" fill="#222"/></g>${helm}</g>`+
+    `<g class="wpn">${weapon}</g></svg>`;
+}
+function petSvg(p){
+  const body = {
+    slime:'<path d="M6 36 Q4 16 20 10 Q36 16 34 36 Z" fill="#6fcf4a"/><circle cx="15" cy="24" r="2.5" fill="#111"/><circle cx="25" cy="24" r="2.5" fill="#111"/>',
+    panda:'<circle cx="11" cy="12" r="5" fill="#222"/><circle cx="29" cy="12" r="5" fill="#222"/><circle cx="20" cy="22" r="13" fill="#f4f4f0"/><ellipse cx="14" cy="22" rx="4" ry="5" fill="#222"/><ellipse cx="26" cy="22" rx="4" ry="5" fill="#222"/><circle cx="14" cy="22" r="1.5" fill="#fff"/><circle cx="26" cy="22" r="1.5" fill="#fff"/><ellipse cx="20" cy="29" rx="3" ry="2" fill="#222"/>',
+    cat:'<path d="M8 14 L10 2 L17 10 Z M32 14 L30 2 L23 10 Z" fill="#e8913a"/><circle cx="20" cy="22" r="13" fill="#e8913a"/><circle cx="15" cy="21" r="2" fill="#111"/><circle cx="25" cy="21" r="2" fill="#111"/><path d="M17 27 Q20 30 23 27" stroke="#5a2d0c" stroke-width="1.5" fill="none"/>',
+    drake:'<path d="M14 18 L0 8 L6 22 Z M26 18 L40 8 L34 22 Z" fill="#c4542b"/><ellipse cx="20" cy="26" rx="11" ry="10" fill="#e0582e"/><circle cx="20" cy="14" r="8" fill="#e0582e"/><circle cx="17" cy="13" r="1.8" fill="#111"/><circle cx="23" cy="13" r="1.8" fill="#111"/><path d="M15 7 L13 2 L18 6 Z M25 7 L27 2 L22 6 Z" fill="#f4e3c0"/>'
+  }[p];
+  return body ? `<svg class="petsvg" viewBox="0 0 40 40" width="100%"><ellipse cx="20" cy="38" rx="12" ry="2" fill="#000" opacity=".3"/>${body}</svg>` : '';
+}
+function shade(hex, k){ const n = parseInt(hex.slice(1),16); const f = c => Math.max(0, Math.round(c*(1-k))); return '#'+[n>>16&255, n>>8&255, n&255].map(f).map(c=>c.toString(16).padStart(2,'0')).join(''); }
+function sprite(kind, c, boss){
+  const crown = boss ? '<path d="M38 8 L44 18 L50 6 L56 18 L62 8 L60 24 L40 24 Z" fill="#ffd23f" stroke="#8a6a10" stroke-width="2"/>' : '';
+  const sh = '<ellipse cx="50" cy="96" rx="34" ry="5" fill="#000" opacity=".35"/>';
+  const eyes = (y,col='#111') => `<circle cx="40" cy="${y}" r="5" fill="#fff"/><circle cx="60" cy="${y}" r="5" fill="#fff"/><circle cx="41" cy="${y+1}" r="2.5" fill="${col}"/><circle cx="61" cy="${y+1}" r="2.5" fill="${col}"/>`;
+  let b = '', pre = '';
+  if (kind==='slime') b = `<path d="M14 92 Q12 50 50 32 Q88 50 86 92 Z" fill="${c}"/><path d="M22 88 Q22 60 44 44" stroke="#fff" stroke-width="5" fill="none" opacity=".35" stroke-linecap="round"/><path d="M14 92 Q50 82 86 92 Z" fill="#000" opacity=".18"/>${eyes(62)}<path d="M42 76 Q50 82 58 76" stroke="#163" stroke-width="3" fill="none"/>${crown}`;
+  if (kind==='goblin') b = `<path d="M30 92 L34 60 L66 60 L70 92 Z" fill="#6b4a2b"/><path d="M34 60 L66 60 L64 72 L36 72 Z" fill="#000" opacity=".2"/><circle cx="50" cy="44" r="20" fill="${c}"/><path d="M30 40 L12 30 L32 50 Z M70 40 L88 30 L68 50 Z" fill="${c}"/>${eyes(42,'#c00')}<path d="M42 54 L46 58 L50 54 L54 58 L58 54" stroke="#fff" stroke-width="2" fill="none"/><path d="M72 62 L84 40" stroke="#9a9a9a" stroke-width="5" stroke-linecap="round"/>${crown}`;
+  if (kind==='skel') b = `<rect x="44" y="58" width="12" height="30" fill="${c}"/><path d="M34 62 H66 M36 70 H64 M38 78 H62" stroke="${c}" stroke-width="4"/><path d="M44 88 L38 96 M56 88 L62 96" stroke="${c}" stroke-width="5"/><circle cx="50" cy="40" r="17" fill="${c}"/><circle cx="43" cy="40" r="5" fill="#222"/><circle cx="57" cy="40" r="5" fill="#222"/><circle cx="43" cy="40" r="1.6" fill="#f44"/><circle cx="57" cy="40" r="1.6" fill="#f44"/><path d="M44 52 H56" stroke="#222" stroke-width="2"/><path d="M14 30 Q0 60 14 90" stroke="#8a5a2b" stroke-width="4" fill="none"/><path d="M14 30 V90" stroke="#ddd" stroke-width="1"/>${crown}`;
+  if (kind==='ghost') b = `<path d="M22 92 Q18 30 50 22 Q82 30 78 92 L70 84 L62 92 L54 84 L46 92 L38 84 L30 92 Z" fill="${c}" opacity=".9"/><path d="M30 80 Q28 40 48 30" stroke="#fff" stroke-width="5" fill="none" opacity=".35"/><ellipse cx="41" cy="50" rx="5" ry="8" fill="#1a1f30"/><ellipse cx="59" cy="50" rx="5" ry="8" fill="#1a1f30"/><ellipse cx="50" cy="68" rx="6" ry="4" fill="#1a1f30"/>${crown}`;
+  if (kind==='golem') b = `<rect x="22" y="46" width="56" height="42" rx="6" fill="${c}"/><rect x="22" y="70" width="56" height="18" rx="4" fill="#000" opacity=".22"/><rect x="34" y="20" width="32" height="28" rx="5" fill="${c}"/><rect x="8" y="50" width="16" height="34" rx="5" fill="${c}"/><rect x="76" y="50" width="16" height="34" rx="5" fill="${c}"/><g class="glow"><path d="M30 56 L44 66 L38 80 M66 52 L58 70" stroke="#ffe08a" stroke-width="3" fill="none"/><rect x="40" y="30" width="7" height="5" fill="#ffe08a"/><rect x="53" y="30" width="7" height="5" fill="#ffe08a"/></g><rect x="28" y="88" width="16" height="8" fill="${c}"/><rect x="56" y="88" width="16" height="8" fill="${c}"/>${crown}`;
+  if (kind==='dragon') { pre = `<g class="wl"><path d="M50 50 L6 20 L18 52 L4 60 L40 66 Z" fill="${c}" opacity=".75"/></g><g class="wr"><path d="M50 50 L94 20 L82 52 L96 60 L60 66 Z" fill="${c}" opacity=".75"/></g>`;
+    b = `<ellipse cx="50" cy="70" rx="24" ry="20" fill="${c}"/><ellipse cx="50" cy="76" rx="14" ry="12" fill="#ffcf8a" opacity=".8"/><path d="M40 40 Q50 18 60 40 L58 54 L42 54 Z" fill="${c}"/><path d="M42 30 L36 16 L46 26 Z M58 30 L64 16 L54 26 Z" fill="#f4e3c0"/>${eyes(38,'#e90')}<path d="M44 50 H56" stroke="#300" stroke-width="2"/><path d="M34 88 L30 96 H40 Z M66 88 L70 96 H60 Z" fill="${c}"/>${crown}`; }
+  return `<svg class="k-${kind}" viewBox="0 0 100 100" width="100%" style="overflow:visible">${sh}${pre}<g class="b">${b}</g></svg>`;
+}
+function zoneFx(fx){
+  return {
+    tree:'<g fill="#1f4d2a">'+[20,70,250,300].map(x=>`<path d="M${x} 90 L${x-18} 90 L${x} 40 L${x+18} 90 Z"/>`).join('')+'</g>',
+    tent:'<path d="M230 90 L260 46 L290 90 Z" fill="#8a3b2a"/><path d="M260 46 L260 90 L272 90 Z" fill="#000" opacity=".25"/><circle cx="60" cy="86" r="6" fill="#ff9b3f"/>',
+    grave:[40,80,240,280].map(x=>`<path d="M${x} 90 V70 Q${x+10} 58 ${x+20} 70 V90 Z" fill="#6c7080"/>`).join(''),
+    rock:'<path d="M0 90 L40 50 L70 90 Z M240 90 L280 40 L320 90 Z" fill="#3a1a12"/><path d="M90 92 Q160 80 230 92" stroke="#ff7a2e" stroke-width="5" fill="none"/>',
+    tower:'<rect x="240" y="20" width="34" height="72" fill="#2c4252"/><path d="M234 22 L257 0 L280 22 Z" fill="#4d6b80"/><rect x="252" y="40" width="10" height="14" fill="#ffd23f"/>',
+    volcano:'<path d="M200 92 L250 28 L270 28 L320 92 Z" fill="#2a0e09"/><path d="M250 28 L260 10 L270 28 Z" fill="#ff5a2e"/><path d="M262 30 L258 60" stroke="#ff7a2e" stroke-width="4"/>',
+    swamp:'<g fill="#2c4a22">'+[30,60,260,290].map((x,i)=>`<path d="M${x} 90 Q${x-4} ${60-i*4} ${x+2} ${40+i*3} Q${x+6} ${60-i*4} ${x+4} 90 Z"/>`).join('')+'</g><ellipse cx="160" cy="94" rx="70" ry="6" fill="#4f7a5a" opacity=".7"/><path d="M120 94 Q140 88 160 94" stroke="#9fd6a4" stroke-width="2" fill="none" opacity=".6"/>'
+  }[fx];
+}
+function zoneArt(z){
+  const id = 'g' + z.n.replace(/\W/g,'');
+  return `<svg viewBox="0 0 320 110" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${z.sky[0]}"/><stop offset="1" stop-color="${z.sky[1]}"/></linearGradient></defs><rect width="320" height="110" fill="url(#${id})"/>${zoneFx(z.fx)}<rect y="90" width="320" height="20" fill="${z.g}"/></svg>`;
+}
+
+// ---------- state ----------
+const KEY = 'data-dungeon-v3';
+const BASE_GEAR = () => ({own:['helm:iron','weapon:sword','cape:red','pet:none'], eq:{helm:'iron', weapon:'sword', cape:'red', pet:'none'}});
+function fix(s){
+  if (!s || typeof s !== 'object') return null;
+  let st = s.stars || {};
+  if (!st.learn && !st.arena) st = {learn:{}, arena:st};
+  const g = s.gear && Array.isArray(s.gear.own) ? s.gear : BASE_GEAR();
+  for (const k of BASE_GEAR().own) if (!g.own.includes(k)) g.own.push(k);
+  g.eq = Object.assign(BASE_GEAR().eq, g.eq || {});
+  return {xp:+s.xp||0, mode: s.mode === 'arena' ? 'arena' : 'learn', combo:+s.combo||0, best:+s.best||0, stars:{learn:st.learn||{}, arena:st.arena||{}}, gear:g};
+}
+const count = s => Object.keys(s.stars.learn).length + Object.keys(s.stars.arena).length;
+let state = fix({});
+try { state = fix(JSON.parse($('st').textContent)) || state; } catch(e) {}
+try { const ls = fix(JSON.parse(localStorage.getItem(KEY)||'null')); if (ls && count(ls) > count(state)) state = ls; } catch(e) {}
+const hot = window.claude && window.claude.hot;
+if (hot && hot.data) state = fix(hot.data) || state;
+if (hot && hot.snapshot) hot.snapshot(() => state);
+let art = null;
+
+const lvOf = xp => { let l=1, need=100, x=xp; while (x >= need) { x -= need; l++; need = 100 + (l-1)*40; } return {l, x, need}; };
+const S = () => state.stars[state.mode];
+const unlocked = i => i === 0 || (S()[i-1] || 0) > 0;
+const totalStars = () => Object.values(S()).reduce((a,b)=>a+b,0);
+const learning = () => state.mode === 'learn';
+function setMode(m){
+  state.mode = m; QS = MODES[m].qs; ZONES = MODES[m].zones;
+  $('mtitle').textContent = MODES[m].title; $('mlead').textContent = MODES[m].lead;
+  for (const k of ['learn','arena']) { const t = $('tab-'+k); t.setAttribute('aria-selected', k === m); t.classList.toggle('on', k === m); }
+}
+function renderCombo(){
+  const c = state.combo;
+  $('combo').hidden = c < 2; $('cnum').textContent = c; $('combo').classList.toggle('hot', c >= 5);
+  $('ccombo').hidden = c < 2; $('ccombo').textContent = `COMBO ×${c}`;
+}
+function renderHero(){
+  const eq = state.gear.eq;
+  const h = heroSvg(eq), p = petSvg(eq.pet);
+  $('hero').innerHTML = h; $('pet').innerHTML = p;
+  $('hv').innerHTML = `<div class="hero" style="left:14px;width:64px">${h}</div><div style="left:-4px;width:28px">${p}</div>`;
+  $('gearcount').textContent = `(${state.gear.own.length - 4} found)`;
+}
+function renderBar(){
+  const L = lvOf(state.xp);
+  $('lv').textContent = L.l; $('hlv').textContent = L.l;
+  $('xpbar').style.width = (L.x/L.need*100)+'%';
+  $('xptxt').textContent = L.x+'/'+L.need;
+  $('stars').textContent = totalStars(); $('maxstars').textContent = QS.length*3;
+  renderCombo();
+}
+function renderMap(){
+  renderBar(); renderHero();
+  $('zones').innerHTML = ZONES.map((z,zi) => {
+    const ids = QS.map((q,i)=>[q,i]).filter(([q])=>q.w===zi);
+    const got = ids.reduce((a,[,i])=>a+(S()[i]||0),0);
+    const open = unlocked(ids[0][1]);
+    return `<div class="zone${open?'':' locked'}">${zoneArt(z)}<div class="zbody"><h2>${zi+1}. ${esc(z.n)}<small>★ ${got}/${ids.length*3}</small></h2><p>${esc(z.t)}</p><div class="nodes">`+
+      ids.map(([q,i]) => { const s = S()[i]||0, u = unlocked(i), nxt = u && !s;
+        return `<button type="button" class="node${q.boss?' boss':''}${nxt?' open':''}" data-i="${i}"${u?'':' disabled'} aria-label="Level ${i+1}${q.boss?' boss':''}${s?', '+s+' stars':''}"><span class="n">${q.boss?'☠':i+1}</span><span class="s">${'★'.repeat(s)}</span></button>`; }).join('')+
+      '</div></div></div>';
+  }).join('');
+}
+
+// ---------- engines ----------
+let SQL = null;
+function freshDb(){ const db = new SQL.Database(); db.run(SCHEMA); return db; }
+function runSql(text){
+  const db = freshDb();
+  try { const r = db.exec(text); return r.length ? r[r.length-1] : {columns:[], values:[]}; }
+  finally { db.close(); }
+}
+let pyPromise = null, py = null;
+function loadPy(onStep){
+  if (pyPromise) return pyPromise;
+  const t0 = Date.now(), tick = setInterval(()=>onStep(null, Math.round((Date.now()-t0)/1000)), 1000);
+  pyPromise = new Promise((res, rej) => {
+    onStep('Downloading the Python runtime (first time only, about 10–20 MB)…', 0);
+    const s = document.createElement('script'); s.src = PYODIDE + 'pyodide.js';
+    s.onload = res; s.onerror = () => rej(new Error('could not download Pyodide'));
+    document.head.appendChild(s);
+  }).then(() => loadPyodide({indexURL: PYODIDE}))
+    .then(p => { py = p; onStep('Installing pandas…'); return p.loadPackage('pandas'); })
+    .then(() => {
+      onStep('Loading the tables into DataFrames…');
+      py.runPython(JUDGE);
+      const db = freshDb(), payload = {};
+      for (const [t] of db.exec("SELECT name FROM sqlite_master WHERE type='table'")[0].values) { const r = db.exec(`SELECT * FROM ${t}`)[0]; payload[t] = {columns:r.columns, values:r.values}; }
+      db.close();
+      py.globals.get('load_tables')(JSON.stringify(payload));
+      clearInterval(tick); return py;
+    }).catch(e => { clearInterval(tick); pyPromise = null; throw e; });
+  return pyPromise;
+}
+async function runPy(code){
+  await loadPy(pyStep);
+  try { return JSON.parse(py.globals.get('run')(code)); }
+  catch(e) { const lines = String(e.message||e).trim().split('\n'); throw new Error(lines[lines.length-1]); }
+}
+let lastStep = '';
+function pyStep(text, secs){ if (text) lastStep = text; msg('info', lastStep + (secs ? ` (${secs}s)` : '')); }
+const runCode = (q, text) => isPy(q) ? runPy(text) : Promise.resolve().then(() => runSql(text));
+
+// ---------- judging ----------
+const norm = v => v === null || v === undefined ? '∅' : typeof v === 'number' ? String(Math.round(v*100)/100) : String(v).trim();
+const rowsOf = r => r.values.map(row => row.map(norm));
+function judge(mine, ans, ordered){
+  const a = rowsOf(mine), b = rowsOf(ans);
+  if (!a.length && !b.length) return [true];
+  const ca = a.length ? a[0].length : mine.columns.length, cb = b.length ? b[0].length : ans.columns.length;
+  if (ca !== cb) return [false, `Wrong number of columns: you returned ${ca}, the answer has ${cb}.`, 'cols'];
+  if (a.length !== b.length) return [false, `Wrong number of rows: you returned ${a.length}, the answer has ${b.length}.`, 'rows'];
+  const ka = a.map(r=>JSON.stringify(r)), kb = b.map(r=>JSON.stringify(r));
+  if (!ordered) { ka.sort(); kb.sort(); }
+  for (let i=0;i<ka.length;i++) if (ka[i] !== kb[i]) {
+    const order = ordered && [...ka].sort().join() === [...kb].sort().join();
+    return [false, order ? 'Right rows, wrong order. Check your sorting!' : 'Right shape, but some values differ. Check your conditions or calculations.', order ? 'order' : 'vals'];
+  }
+  return [true];
+}
+function table(r, cap){
+  const out = r.out ? `<div class="out">${esc(r.out)}</div>` : '';
+  if (!r.columns.length) return out + `<div class="cap">${esc(cap||'')} no rows returned</div>`;
+  const rows = r.values.slice(0,100);
+  return out + `<table><thead><tr>${r.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map(v=>`<td${typeof v==='number'?' class="num"':''}>${esc(v===null?'NULL':v)}</td>`).join('')}</tr>`).join('')}</tbody></table><div class="cap">${esc(cap||'')} ${r.values.length} row${r.values.length===1?'':'s'}${r.values.length>100?' (showing the first 100)':''}</div>`;
+}
+
+// ---------- effects ----------
+const arena = $('arena');
+function anim(el, kf, opt){ if (RM || !el.animate) return Promise.resolve(); return el.animate(kf, opt).finished.catch(()=>{}); }
+function center(el, fx=.5, fy=.5){ const r = el.getBoundingClientRect(), a = arena.getBoundingClientRect(); return {x:r.left-a.left+r.width*fx, y:r.top-a.top+r.height*fy, w:r.width}; }
+function layer(html, x, y){ const d = document.createElement('div'); d.className = 'fxl'; d.innerHTML = html; d.style.transform = `translate(${x}px,${y}px)`; arena.appendChild(d); return d; }
+function floatText(el, text, cls='', color=''){
+  const c = center(el, .5, .15); const d = document.createElement('div'); d.className = 'dmg ' + cls; d.textContent = text;
+  if (color) d.style.color = color; d.style.left = (c.x-20)+'px'; d.style.top = c.y+'px'; arena.appendChild(d); setTimeout(()=>d.remove(), 950);
+}
+function shake(n=6){ return anim(arena, [{transform:'translate(0,0)'},{transform:`translate(${-n}px,${n/2}px)`},{transform:`translate(${n}px,${-n/2}px)`},{transform:`translate(${-n/2}px,${n/3}px)`},{transform:'translate(0,0)'}], {duration:320}); }
+function slash(crit){
+  const c = center($('mon'), .5, .5), s = c.w * (crit ? 1.1 : .85);
+  const col = crit ? '#ffd23f' : '#ffffff';
+  const d = layer(`<svg width="${s}" height="${s}" viewBox="0 0 100 100" style="overflow:visible"><path d="M10 85 Q40 40 92 12" stroke="${col}" stroke-width="${crit?10:7}" fill="none" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>${crit?'<path d="M14 20 Q50 46 90 86" stroke="#fff3a0" stroke-width="6" fill="none" stroke-linecap="round" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>':''}</svg>`, c.x-s/2, c.y-s/2);
+  const paths = d.querySelectorAll('path');
+  paths.forEach((p,i) => { if (RM) return; p.animate([{strokeDashoffset:100, opacity:1},{strokeDashoffset:0, opacity:1, offset:.6},{strokeDashoffset:0, opacity:0}], {duration:380, delay:i*90, fill:'forwards'}); });
+  setTimeout(()=>d.remove(), 700);
+}
+function burst(color, n=16){
+  if (RM) return;
+  const c = center($('mon'), .5, .6);
+  for (let i=0;i<n;i++){
+    const coin = i % 3 === 0, sz = coin ? 9 : 7;
+    const d = layer(`<div style="width:${sz}px;height:${sz}px;border-radius:${coin?'50%':'2px'};background:${coin?'#ffd23f':color};border:${coin?'2px solid #a87a00':'0'}"></div>`, c.x, c.y);
+    const dx = (Math.random()-.5)*220, dy = -40-Math.random()*90;
+    d.animate([{transform:`translate(${c.x}px,${c.y}px)`},{transform:`translate(${c.x+dx}px,${c.y+dy}px)`, offset:.45},{transform:`translate(${c.x+dx*1.3}px,${c.y+dy+110}px)`, opacity:0}], {duration:900+Math.random()*300, easing:'cubic-bezier(.2,.7,.4,1)'}).finished.then(()=>d.remove());
+  }
+}
+function bigText(text, cls){ const d = document.createElement('div'); d.className = cls; d.textContent = text; arena.appendChild(d);
+  anim(d, [{transform:'translateX(-50%) scale(.4)', opacity:0},{transform:'translateX(-50%) scale(1.15)', opacity:1, offset:.25},{transform:'translateX(-50%) scale(1)', opacity:1, offset:.75},{opacity:0}], {duration:1100}).then(()=>d.remove());
+  if (RM) setTimeout(()=>d.remove(), 900); }
+async function heroAttack(crit){
+  const h = center($('hero')), m = center($('mon')), dx = (m.x - h.x) * .55;
+  anim($('hero'), [{transform:'translateX(0)'},{transform:`translateX(${dx}px)`, offset:.45},{transform:'translateX(0)'}], {duration:440, easing:'ease-out'});
+  anim($('pet'), [{transform:'translateY(0)'},{transform:'translateY(-14px)', offset:.4},{transform:'translateY(0)'}], {duration:400});
+  await wait(RM ? 0 : 200); slash(crit);
+  await wait(RM ? 0 : 60);
+}
+function monsterHurt(heavy){
+  anim($('mon'), [{transform:'translateX(0)', opacity:1},{transform:`translateX(${heavy?26:14}px)`, opacity:.3, offset:.3},{transform:'translateX(0)', opacity:1, offset:.6},{opacity:.5, offset:.8},{transform:'translateX(0)', opacity:1}], {duration:360});
+  if (heavy) shake(8);
+}
+function projectile(html, from, to, dur, rot=0){
+  const d = layer(html, from.x, from.y);
+  return (RM ? Promise.resolve() : d.animate([{transform:`translate(${from.x}px,${from.y}px) rotate(${rot}deg)`},{transform:`translate(${to.x}px,${to.y}px) rotate(${rot}deg)`}], {duration:dur, easing:'linear'}).finished).then(()=>d.remove());
+}
+async function monsterAttack(kind, power){
+  const mon = $('mon'), m = center(mon, .3, .5), h = center($('hero'), .6, .55), dx = m.x - h.x;
+  if (kind === 'slime') { anim(mon, [{transform:'translate(0,0)'},{transform:`translate(${-dx*.5}px,-46px)`, offset:.45},{transform:`translate(${-dx*.75}px,0)`, offset:.62},{transform:'translate(0,0)'}], {duration:680, easing:'ease-in-out'}); await wait(RM?0:420); }
+  else if (kind === 'ghost') { anim(mon, [{transform:'translateX(0)', opacity:1},{transform:`translateX(${-dx*.8}px)`, opacity:.35, offset:.5},{transform:'translateX(0)', opacity:1}], {duration:620}); await wait(RM?0:310); }
+  else if (kind === 'golem') { anim(mon, [{transform:'translateY(0)'},{transform:'translateY(-34px)', offset:.4},{transform:'translateY(4px)', offset:.55},{transform:'translateY(0)'}], {duration:620}); await wait(RM?0:340); shake(10); }
+  else if (kind === 'goblin') { await projectile('<svg width="46" height="8"><rect x="6" y="3" width="40" height="3" fill="#9a7a4a"/><path d="M0 4.5 L10 0 L10 9 Z" fill="#dcdcdc"/></svg>', m, h, 380); }
+  else if (kind === 'skel') { await projectile('<svg width="40" height="8"><rect x="6" y="3.5" width="30" height="2" fill="#c9b48a"/><path d="M0 4.5 L8 1 L8 8 Z" fill="#eee"/><path d="M34 1 L40 4.5 L34 8 Z" fill="#d44"/></svg>', m, h, 280); }
+  else if (kind === 'dragon') {
+    const n = 6 + power*3, shots = [];
+    for (let i=0;i<n;i++){ const sz = 10 + Math.random()*10 + power*3;
+      shots.push(wait(RM?0:i*45).then(()=>projectile(`<div style="width:${sz}px;height:${sz}px;border-radius:50%;background:radial-gradient(#fff3a0,#ff7a2e 55%,rgba(255,60,20,0) 72%)"></div>`, {x:m.x-10, y:m.y-20+Math.random()*16}, {x:h.x+(Math.random()-.5)*30, y:h.y+(Math.random()-.5)*30}, 360))); }
+    await shots[0]; await wait(RM?0:120);
+  }
+}
+async function heroHurt(dmg){
+  anim($('hero'), [{transform:'translateX(0)', opacity:1},{transform:'translateX(-14px)', opacity:.35, offset:.25},{transform:'translateX(8px)', opacity:1, offset:.5},{transform:'translateX(-4px)', opacity:.5, offset:.75},{transform:'translateX(0)', opacity:1}], {duration:380});
+  floatText($('hero'), '-'+dmg, '', '#ff5a4e');
+}
+let bubbleT = null;
+function say(text, ms=4500){ const b = $('bubble'); b.textContent = text; b.hidden = false; clearTimeout(bubbleT); anim(b, [{transform:'scale(.6)', opacity:0},{transform:'scale(1)', opacity:1}], {duration:180}); bubbleT = setTimeout(()=>{ b.hidden = true; }, ms); }
+function quip(kind){ return {cols:'Count your columns, hero!', rows:'Too many rows, or too few. Ha!', order:'Wrong order! Sort yourself out!', vals:'Close... but your numbers are off!'}[kind] || 'Is that all you have?'; }
+function ambient(z){
+  const kind = AMBIENT[z.fx] || 'fly', a = $('amb'); a.className = 'amb fx-' + kind;
+  if (RM) { a.innerHTML = ''; return; }
+  const n = kind === 'fog' ? 4 : 14;
+  a.innerHTML = Array.from({length:n}, () => {
+    const left = Math.random()*100, top = kind === 'ember' || kind === 'wisp' ? 70 + Math.random()*25 : kind === 'fog' ? 25 + Math.random()*50 : 20 + Math.random()*60;
+    return `<i style="left:${left}%;top:${top}%;--d:${(kind==='fog'?14:3)+Math.random()*4}s;--dl:${-Math.random()*6}s"></i>`;
+  }).join('');
+}
+
+// ---------- battle ----------
+let cur = -1, phases = [], ph = 0, hp = 100, wrong = 0, hinted = false, busy = false, kind = '', color = '';
+const cq = () => phases[ph];
+function msg(k, text){ const m=$('msg'); m.className='msg '+k; m.textContent=text; }
+function scene(z){
+  $('scene').innerHTML = `<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${z.sky[0]}"/><stop offset="1" stop-color="${z.sky[1]}"/></linearGradient></defs><rect width="320" height="200" fill="url(#sk)"/><g transform="translate(0,86)" opacity=".85">${zoneFx(z.fx)}</g><rect y="176" width="320" height="24" fill="${z.g}"/><rect y="176" width="320" height="3" fill="#fff" opacity=".12"/>`;
+  ambient(z);
+}
+function renderTables(q){
+  if (!SQL) return;
+  const db = freshDb(); const t = db.exec("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name")[0].values.map(r=>r[0]); db.close();
+  $('tables').innerHTML = (isPy(q) ? 'DataFrames:' : 'Tables:') + t.map(n=>`<button type="button" class="chip" data-t="${esc(n)}">${esc(n)}</button>`).join('');
+}
+function renderMonHp(){ $('mhp').innerHTML = phases.map((_,i)=>`<i class="${i<ph?'gone':''}"></i>`).join(''); }
+function showQuestion(){
+  const q = QS[cur], p = cq();
+  $('qtext').textContent = p.q;
+  $('hint').hidden = true; $('answer').hidden = true;
+  $('sql').value = ''; $('res').innerHTML = '';
+  if (ph > 0) $('lesson').hidden = true;
+}
+function openBattle(i){
+  cur = i; ph = 0; hp = 100; wrong = 0; hinted = false; busy = false;
+  const q = QS[i], z = ZONES[q.w];
+  phases = [q, ...(q.phases || [])];
+  [kind, color] = MON[q.m];
+  scene(z); renderHero();
+  for (const id of ['mon','hero','pet']) $(id).getAnimations().forEach(a => a.cancel());
+  $('mon').innerHTML = sprite(kind, color, q.boss);
+  $('mon').style.width = q.boss ? '44%' : '36%';
+  $('mname').textContent = (q.boss?'BOSS ':'') + q.m;
+  $('hhp').style.width = '100%'; renderMonHp();
+  $('qtag').textContent = `${z.n} · level ${i+1}${q.boss?` · boss${phases.length>1?` · ${phases.length} phases`:''}`:''}`; $('qtag').className = 'tag'+(q.boss?' b':'');
+  $('lesson').hidden = !q.t;
+  if (q.t) { $('ltitle').textContent = 'Lesson: ' + q.t; $('ltext').textContent = q.e; $('lcode').textContent = q.x; }
+  $('qpat').textContent = q.p ? 'Interview pattern: ' + q.p : '';
+  $('codelabel').textContent = isPy(q) ? 'Your spell (pandas): put the answer in result' : 'Your spell (SQL)';
+  $('sql').placeholder = isPy(q) ? "result = customers[...]" : 'SELECT ...';
+  showQuestion(); renderTables(q);
+  msg('info', isPy(q) ? 'Every table is a pandas DataFrame with the same name. pd is already imported. Assign your answer to result.' : 'Click a table name to see its columns. Test runs are free.');
+  if (isPy(q)) loadPy(pyStep).then(() => { if (QS[cur] === q) msg('info', 'pandas is ready. Every table is a DataFrame with the same name; assign your answer to result.'); }).catch(e => msg('bad', 'Could not load pandas: ' + e.message + '. Check your connection and try again.'));
+  $('bubble').hidden = true;
+  document.body.classList.add('inbattle'); window.scrollTo(0,0); renderBar();
+  anim($('mon'), [{transform:'translateX(60px)', opacity:0},{transform:'translateX(0)', opacity:1}], {duration:450, easing:'ease-out'});
+  setTimeout(()=>{ if (q.tt) say(q.tt); }, RM ? 0 : 450);
+  setTimeout(()=>$('sql').focus(), 50);
+}
+async function doRun(){
+  const text = $('sql').value.trim(); if (!text) { msg('info','Write some code first.'); return; }
+  try { const r = await runCode(cq(), text); $('res').innerHTML = table(r, 'Test run:'); msg('info','That was a test run. Strike when you think it is right.'); }
+  catch(e) { $('res').innerHTML=''; msg('bad','Error: '+e.message); }
+}
+function damageFor(){ const q = QS[cur]; return learning() ? 15 : (q.boss ? 30 : 25) + ph*6; }
+async function doSubmit(){
+  if (busy || cur < 0) return;
+  const text = $('sql').value.trim(); if (!text) { msg('info','Write some code before you strike.'); return; }
+  const q = QS[cur], p = cq(); let mine, ans;
+  busy = true;
+  try { mine = await runCode(p, text); }
+  catch(e) { busy = false; $('res').innerHTML=''; msg('bad','Your spell fizzled (error, no damage taken): '+e.message); return; }
+  try { ans = await runCode(p, p.a); } catch(e) { busy = false; msg('bad','Could not check the answer: '+e.message); return; }
+  $('res').innerHTML = table(mine, 'Your result:');
+  const [ok, why, wkind] = judge(mine, ans, p.o);
+  const crit = ok && wrong === 0;
+  await heroAttack(crit);
+  if (ok) {
+    monsterHurt(crit || ph === phases.length-1);
+    floatText($('mon'), crit ? '-' + (180+Math.floor(Math.random()*90)) : '-' + (80+Math.floor(Math.random()*60)), crit ? 'crit' : '');
+    if (crit) bigText('CRITICAL!', 'critxt');
+    ph++; renderMonHp();
+    if (ph < phases.length) { await wait(RM?0:650); await nextPhase(); busy = false; return; }
+    say(DEFEAT[kind], 1600);
+    await wait(RM?0:650);
+    burst(color);
+    await anim($('mon'), [{transform:'translateY(0) scale(1)', opacity:1},{transform:'translateY(30px) scale(.6)', opacity:0}], {duration:650, fill:'forwards'});
+    busy = false; win();
+  } else {
+    wrong++; state.combo = 0; renderCombo();
+    floatText($('mon'), 'MISS', '', '#9db5ae');
+    say(quip(wkind), 3000);
+    await wait(RM?0:250);
+    await monsterAttack(kind, ph + (q.boss ? 1 : 0));
+    const dmg = damageFor(); hp = Math.max(0, hp - dmg);
+    heroHurt(dmg); $('hhp').style.width = hp+'%';
+    await wait(RM?0:400); busy = false;
+    if (hp <= 0) { hp = 100; $('hhp').style.width='100%'; msg('bad','You fell… back at full HP, try again! '+why); }
+    else msg('bad', why);
+    if (wrong >= (learning() ? 2 : 3)) $('answer').hidden = false;
+  }
+}
+async function nextPhase(){
+  const b = $('banner'); b.textContent = ph === phases.length-1 && phases.length > 2 ? 'FINAL PHASE' : 'PHASE ' + (ph+1);
+  anim(b, [{opacity:0, transform:'scale(.6)'},{opacity:1, transform:'scale(1.1)', offset:.3},{opacity:1, transform:'scale(1)', offset:.8},{opacity:0}], {duration:1300});
+  shake(8);
+  const m = $('mon');
+  await anim(m, [{transform:'scale(1)'},{transform:'scale(1.15)', offset:.5},{transform:'scale(1)'}], {duration:500});
+  color = shade(MON[QS[cur].m][1], .18*ph);
+  m.innerHTML = sprite(kind, color, true);
+  m.style.width = (44 + ph*5) + '%';
+  showQuestion();
+  say(cq().tt || 'You got lucky. Try THIS!');
+  msg('info', `Phase ${ph+1} of ${phases.length}! The boss changed its attack. New question above.`);
+  $('sql').focus();
+}
+function grant(key, got){ if (key && !state.gear.own.includes(key)) { state.gear.own.push(key); got.push(key); } }
+const itemName = key => { const [s,v] = key.split(':'); return ITEMS[s][v]; };
+let newLoot = [];
+function win(){
+  const q = QS[cur];
+  let s = wrong === 0 ? 3 : wrong <= 2 ? 2 : 1; if (hinted && !learning()) s = Math.min(s, 2);
+  const prev = S()[cur] || 0, base = learning() ? (q.boss ? 30 : 15) : (q.boss ? 50 + phases.length*10 : 20);
+  if (wrong === 0) { state.combo++; state.best = Math.max(state.best, state.combo); }
+  const mult = 1 + Math.min(state.combo, 5) * .1;
+  const before = lvOf(state.xp).l;
+  const gain = Math.round((prev ? Math.max(0, (s-prev)*10) : base + s*10) * mult);
+  S()[cur] = Math.max(prev, s); state.xp += gain;
+  newLoot = [];
+  grant(DROPS[state.mode + ':' + cur], newLoot);
+  grant(COMBO_DROPS[state.combo], newLoot);
+  const after = lvOf(state.xp).l;
+  $('wtitle').textContent = q.boss ? 'Boss defeated!' : 'Victory!';
+  $('wstars').textContent = '★'.repeat(s) + '☆'.repeat(3-s);
+  $('wtext').textContent = `+${gain} XP${mult > 1 ? ` (combo ×${state.combo} bonus)` : ''}${after>before?`. Level up: LV ${after}!`:'.'}${s<3?(learning()?' Strike right first time for 3 stars.':' Strike right first time without a hint for 3 stars.'):''}`;
+  $('loot').hidden = !newLoot.length; $('wequip').hidden = !newLoot.length;
+  $('loot').textContent = newLoot.length ? 'New gear: ' + newLoot.map(itemName).join(', ') + '!' : '';
+  const last = cur === QS.length-1;
+  $('wnext').textContent = last ? (learning() ? 'Path complete! Try the Arena' : 'All zones cleared!') : (QS[cur+1].w !== q.w ? 'Next zone' : 'Next monster');
+  $('wnext').disabled = last;
+  $('win').classList.add('show'); $('wnext').focus();
+  renderBar(); save();
+}
+function equip(key){ const [s,v] = key.split(':'); if (state.gear.own.includes(key)) state.gear.eq[s] = v; renderHero(); }
+function renderGear(){
+  const eq = state.gear.eq;
+  $('gprev').innerHTML = `<div class="hero" style="left:30px;width:92px">${heroSvg(eq)}</div><div style="left:2px;width:40px">${petSvg(eq.pet)}</div>`;
+  $('slots').innerHTML = Object.entries(ITEMS).map(([slot, items]) => `<div class="slot"><h4>${slot.toUpperCase()}</h4><div class="opts">` +
+    Object.entries(items).map(([v, name]) => { const key = slot+':'+v, own = state.gear.own.includes(key);
+      return `<button type="button" class="opt${eq[slot]===v?' on':''}" data-k="${key}"${own?'':' disabled'} title="${own?esc(name):esc(SOURCE[key]||'')}">${own?esc(name):'??? · '+esc(SOURCE[key]||'locked')}</button>`; }).join('') + '</div></div>').join('');
+}
+
+// ---------- save ----------
+let timer = null;
+function save(){
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
+  if (!art) return;
+  clearTimeout(timer);
+  timer = setTimeout(async()=>{
+    const json = JSON.stringify(state).replace(/</g,'\\u003c');
+    const html = SRC.replace(/(<script type="application\/json" id="st">)[\s\S]*?(<\/script>)/, (m,a,b)=>a+json+b);
+    try { await art.publish(html); } catch(e) {}
+  }, 1200);
+}
+
+// ---------- events ----------
+$('zones').addEventListener('click', e => { const b = e.target.closest('.node'); if (b && !b.disabled) openBattle(+b.dataset.i); });
+$('run').addEventListener('click', doRun);
+$('submit').addEventListener('click', doSubmit);
+$('hintbtn').addEventListener('click', () => { hinted = true; $('hint').hidden = false; $('hint').textContent = 'Hint: '+cq().h+(learning()?'':' (using a hint caps this level at 2 stars)'); });
+$('trybtn').addEventListener('click', () => { $('sql').value = QS[cur].x; doRun(); });
+$('answer').addEventListener('click', () => { $('sql').value = cq().a; hinted = true; msg('info','Here is one reference solution. Read it, make sure you understand it, then strike.'); });
+$('back').addEventListener('click', () => { document.body.classList.remove('inbattle'); $('bubble').hidden = true; renderMap(); });
+const closeWin = () => { $('win').classList.remove('show'); };
+$('wmap').addEventListener('click', () => { closeWin(); document.body.classList.remove('inbattle'); renderMap(); });
+$('wnext').addEventListener('click', () => { closeWin(); if (cur < QS.length-1) openBattle(cur+1); });
+$('wequip').addEventListener('click', () => { newLoot.forEach(equip); $('wequip').hidden = true; $('loot').textContent += ' Equipped.'; save(); });
+$('gearbtn').addEventListener('click', () => { renderGear(); $('gear').classList.add('show'); $('gclose').focus(); });
+$('gclose').addEventListener('click', () => { $('gear').classList.remove('show'); renderMap(); save(); });
+$('slots').addEventListener('click', e => { const b = e.target.closest('.opt'); if (b && !b.disabled) { equip(b.dataset.k); renderGear(); } });
+document.querySelector('.modes').addEventListener('click', e => { const t = e.target.closest('[data-mode]'); if (t && t.dataset.mode !== state.mode) { setMode(t.dataset.mode); renderMap(); save(); } });
+$('tables').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b || !SQL) return;
+  const r = runSql(`SELECT * FROM ${b.dataset.t} LIMIT 8`); $('res').innerHTML = table(r, `${b.dataset.t} (first 8 rows):`); msg('info', `${b.dataset.t} columns: ${r.columns.join(', ')}`); });
+$('sql').addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') { e.preventDefault(); doSubmit(); }
+  if (e.key === 'Tab' && !e.shiftKey) { e.preventDefault(); const t=e.target, s=t.selectionStart; t.setRangeText('    ', s, t.selectionEnd, 'end'); }
+});
+document.addEventListener('keydown', e => { if (e.key !== 'Escape') return; if ($('gear').classList.contains('show')) $('gclose').click(); else if ($('win').classList.contains('show')) $('wmap').click(); });
+
+setMode(state.mode);
+renderMap();
+if (typeof initSqlJs === 'function') {
+  initSqlJs().then(S => { SQL = S; if (cur >= 0) renderTables(QS[cur]); })
+    .catch(err => { $('status').hidden = false; $('status').textContent = 'The SQL engine failed to load: ' + (err.message||err); });
+} else { $('status').hidden = false; $('status').textContent = 'The SQL engine did not load. Check your connection and refresh.'; }
+if (window.claude && window.claude.use) window.claude.use('artifact').then(a => { if (a) art = a; }).catch(()=>{});
+}
+</script>
+</body>
+</html>

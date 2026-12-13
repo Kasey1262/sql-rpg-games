@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Dungeon</title>
+<meta name="claude:search" content="An original monster-battle RPG for practising SQL and pandas interview questions. Each monster is a classic interview problem: write a real query or pandas code in the browser against a small company database, and submit to strike. A Learning Path with short lessons and easy fights, and an Interview Arena of seven zones from filtering to window functions plus a pandas swamp, with HP, XP, levels, stars and boss fights. Also a SQL interview practice game, coding dungeon crawler or gamified data tutor.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE occasion: a game, lively but readable, the code work stays clear
+   IDEA a pixel dungeon crawler: zones on a map, each monster a query you must cast
+   PICTURE the battle arena (hero vs monster, HP bars, damage numbers) and the seven-zone map
+   COLOUR one night palette: pine-black ground, moss panels, lime XP, coral HP, gold stars
+   TYPE Silkscreen for game numbers and labels, Inter for text, JetBrains Mono for code
+   LAYOUT map: top status bar, zones in a 3/2/1 column grid; battle: arena + question left, editor + result right; phone stacks arena, question, editor, result */
+:root{color-scheme:dark;--bg:#0f1a19;--panel:#182826;--panel2:#1f3532;--line:#2c4a46;--ink:#eaf3ef;--mut:#9db5ae;--xp:#b8f04a;--hp:#ff5a4e;--gold:#ffd23f;--sky:#7fd9ff}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+.px{font-family:Silkscreen,Inter,"PingFang SC",monospace;letter-spacing:.02em}
+.bar{position:sticky;top:0;z-index:5;background:#0b1413;border-bottom:2px solid var(--line);padding:10px max(4vw,16px);display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.brand{font:700 22px Silkscreen,Inter,"PingFang SC",sans-serif;margin-right:auto;display:flex;gap:10px;align-items:center}
+.stat{display:flex;gap:8px;align-items:center;font-size:14px;white-space:nowrap}
+.meter{width:120px;height:12px;background:#0a1110;border:2px solid var(--line);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--xp);transition:width .5s}
+.wrap{max-width:1240px;margin:0 auto;padding:22px max(4vw,16px) 40px}
+h1{font:700 clamp(28px,4vw,42px)/1.08 Inter,"PingFang SC",sans-serif;letter-spacing:-.02em;margin:0 0 6px}
+.lead{color:var(--mut);margin:0 0 22px;max-width:62ch}
+.zones{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.zone{border:2px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.zone.locked{opacity:.55}
+.zone svg{display:block;width:100%;height:110px}
+.zbody{padding:12px 14px 14px}
+.zone h2{margin:0;font:700 19px Inter,"PingFang SC",sans-serif;display:flex;justify-content:space-between;gap:8px}
+.zone h2 small{font:400 13px Silkscreen,monospace;color:var(--gold);white-space:nowrap}
+.zone p{margin:2px 0 10px;color:var(--mut);font-size:14px}
+.nodes{display:flex;flex-wrap:wrap;gap:8px}
+.node{width:52px;height:52px;border-radius:8px;border:2px solid var(--line);background:var(--panel2);display:grid;place-items:center;padding:0;position:relative}
+.node.boss{width:64px;border-color:#7a4b2a}
+.node:disabled{cursor:not-allowed;opacity:.45}
+.node.open{border-color:var(--xp);box-shadow:0 0 0 3px rgba(184,240,74,.25)}
+.node .n{font:700 15px Silkscreen,monospace}
+.node .s{position:absolute;bottom:-1px;left:0;right:0;font-size:11px;line-height:1;color:var(--gold);letter-spacing:-1px}
+.node:focus-visible,.btn:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.battle{display:none}
+body.inbattle .map{display:none}
+body.inbattle .battle{display:block}
+.bgrid{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:18px;align-items:start}
+.arena{position:relative;border:2px solid var(--line);border-radius:10px;overflow:hidden;background:#13221f;aspect-ratio:16/10}
+.arena svg.scene{position:absolute;inset:0;width:100%;height:100%}
+.hud{position:absolute;left:10px;right:10px;top:10px;display:flex;justify-content:space-between;gap:12px;font-size:13px}
+.hud div{background:rgba(8,14,13,.82);border:2px solid var(--line);border-radius:6px;padding:5px 8px;min-width:120px}
+.hpb{height:8px;background:#2a1715;border-radius:2px;overflow:hidden;margin-top:4px}
+.hpb i{display:block;height:100%;background:var(--hp);transition:width .45s}
+#mhud .hpb i{background:#ff9b3f}
+[hidden]{display:none!important}
+.sprite{position:absolute;bottom:12%}
+#hero{left:12%;width:22%}
+#pet{left:1%;width:11%;bottom:12%}
+#mon{right:6%;width:38%;transition:width .4s}
+.dmg{position:absolute;font:700 26px Silkscreen,monospace;color:var(--gold);text-shadow:2px 2px 0 #000;animation:up .9s forwards;pointer-events:none;z-index:4;white-space:nowrap}
+.dmg.crit{font-size:34px;color:#fff3a0}
+@keyframes up{to{transform:translateY(-50px);opacity:0}}
+.fxl{position:absolute;left:0;top:0;pointer-events:none;z-index:3}
+.critxt{position:absolute;left:50%;top:38%;transform:translateX(-50%);font:700 clamp(28px,6vw,46px) Silkscreen,monospace;color:#ffd23f;text-shadow:3px 3px 0 #8a2b00,0 0 18px rgba(255,210,63,.6);pointer-events:none;z-index:5;white-space:nowrap}
+.banner{position:absolute;left:0;right:0;top:40%;text-align:center;font:700 clamp(26px,5vw,40px) Silkscreen,monospace;color:#ff9b3f;text-shadow:3px 3px 0 #000;pointer-events:none;z-index:5;opacity:0}
+.bubble{position:absolute;right:6%;top:52px;max-width:min(56%,300px);background:#fffdf3;color:#1b1b1b;font:600 14px/1.35 Inter,sans-serif;padding:8px 11px;border-radius:10px;border:2px solid #1b1b1b;z-index:4;box-shadow:3px 3px 0 #000}
+.bubble::after{content:"";position:absolute;bottom:-10px;right:30%;border:8px solid transparent;border-top-color:#1b1b1b;border-bottom:0}
+.combo{color:#ff9b3f}
+.combo.hot{color:#ff5a4e}
+.ccombo{position:absolute;left:50%;top:12px;transform:translateX(-50%);font:700 15px Silkscreen,monospace;color:#ff9b3f;background:rgba(8,14,13,.82);border:2px solid #7a4b2a;border-radius:6px;padding:3px 10px;z-index:3;white-space:nowrap}
+.hpb.seg{display:flex;gap:3px;background:none}
+.hpb.seg i{flex:1;background:#ff9b3f;border-radius:2px;transition:opacity .4s,transform .4s}
+.hpb.seg i.gone{opacity:.15}
+.amb{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.amb i{position:absolute;display:block;border-radius:50%;animation-delay:var(--dl);animation-duration:var(--d);animation-iteration-count:infinite}
+.fx-fly i{width:5px;height:5px;background:#e8ff8a;box-shadow:0 0 6px 2px rgba(232,255,138,.55);animation-name:fly;animation-timing-function:ease-in-out}
+.fx-ember i{width:4px;height:4px;background:#ff8a3d;box-shadow:0 0 5px 1px rgba(255,138,61,.6);animation-name:rise;animation-timing-function:linear}
+.fx-wisp i{width:6px;height:6px;background:#8fd0ff;box-shadow:0 0 7px 2px rgba(143,208,255,.5);animation-name:rise;animation-timing-function:ease-in}
+.fx-dust i{width:3px;height:3px;background:#e6d3a3;animation-name:fly;animation-timing-function:ease-in-out}
+.fx-fog i{width:170px;height:44px;border-radius:50%;background:radial-gradient(rgba(220,235,255,.2),transparent 70%);animation-name:drift;animation-timing-function:linear}
+@keyframes fly{0%{transform:translate(0,0);opacity:0}20%{opacity:1}50%{transform:translate(22px,-18px)}80%{opacity:.8}100%{transform:translate(-10px,-32px);opacity:0}}
+@keyframes rise{0%{transform:translate(0,0);opacity:0}10%{opacity:1}100%{transform:translate(18px,-170px);opacity:0}}
+@keyframes drift{0%{transform:translateX(-120px);opacity:0}20%{opacity:1}80%{opacity:1}100%{transform:translateX(160px);opacity:0}}
+.k-slime .b{transform-box:fill-box;transform-origin:50% 100%;animation:squish 1.3s ease-in-out infinite}
+.k-goblin .b,.k-golem .b,.k-dragon .b{animation:bob 1.2s ease-in-out infinite}
+.k-golem .b{animation-duration:2.4s}
+.k-dragon .b{animation-duration:1.6s}
+.k-skel .b{transform-box:fill-box;transform-origin:50% 100%;animation:sway 2s ease-in-out infinite}
+.k-ghost .b{animation:float 2.2s ease-in-out infinite}
+.k-dragon .wl{transform-box:fill-box;transform-origin:100% 80%;animation:flapl .8s ease-in-out infinite}
+.k-dragon .wr{transform-box:fill-box;transform-origin:0% 80%;animation:flapr .8s ease-in-out infinite}
+.k-golem .glow{animation:glow 1.6s ease-in-out infinite}
+.hero .hb{transform-box:fill-box;transform-origin:50% 100%;animation:breathe 2.4s ease-in-out infinite}
+.hero .cape{transform-box:fill-box;transform-origin:85% 0;animation:cape 1.8s ease-in-out infinite}
+.hero .eyes{transform-box:fill-box;transform-origin:center;animation:blink 4s infinite}
+.hero .orb,.hero .flametip{animation:glow 1.4s ease-in-out infinite}
+.petsvg{animation:bob .9s ease-in-out infinite}
+@keyframes squish{50%{transform:scale(1.08,.9)}}
+@keyframes bob{50%{transform:translateY(-3px)}}
+@keyframes sway{25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes float{50%{transform:translateY(-8px)}}
+@keyframes flapl{50%{transform:rotate(16deg)}}
+@keyframes flapr{50%{transform:rotate(-16deg)}}
+@keyframes glow{50%{opacity:.55}}
+@keyframes breathe{50%{transform:scaleY(1.03)}}
+@keyframes cape{50%{transform:rotate(7deg)}}
+@keyframes blink{0%,94%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.herocard{display:flex;align-items:center;gap:12px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--panel);flex:0 1 260px}
+.herocard .hv{width:84px;height:84px;position:relative;flex:none}
+.herocard .hv>div{position:absolute;bottom:0}
+.gearbtn{min-height:40px;padding:0 14px;font-size:14px}
+.gbox{width:min(620px,94vw);max-width:none;text-align:left;max-height:92vh;overflow:auto}
+.gtop{display:flex;gap:16px;align-items:center;margin-bottom:10px}
+.gprev{width:130px;height:130px;position:relative;flex:none;background:#13221f;border-radius:10px;border:2px solid var(--line)}
+.gprev>div{position:absolute;bottom:6px}
+.slot{margin:10px 0}
+.slot h4{margin:0 0 6px;font:700 13px Silkscreen,monospace;color:var(--mut)}
+.slot .opts{display:flex;flex-wrap:wrap;gap:8px}
+.opt{min-height:42px;padding:0 12px;border-radius:8px;border:2px solid var(--line);background:var(--panel2);font-size:14px}
+.opt.on{border-color:var(--xp);color:var(--xp)}
+.opt:disabled{opacity:.45;cursor:default}
+.loot{margin:4px 0 14px;padding:10px;border:2px dashed var(--gold);border-radius:8px;color:var(--gold);font-weight:600}
+.qcard{margin-top:14px;background:var(--panel);border:2px solid var(--line);border-radius:10px;padding:14px 16px}
+.qcard .tag{font:700 12px Silkscreen,monospace;color:var(--xp)}
+.qcard .tag.b{color:#ff9b3f}
+.modes{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 18px}
+.modes button{flex:1 1 220px;text-align:left;padding:12px 16px;border-radius:10px;border:2px solid var(--line);background:var(--panel);font:700 18px Inter,sans-serif;min-height:56px}
+.modes button small{display:block;font:400 13px Inter,sans-serif;color:var(--mut)}
+.modes button.on{border-color:var(--xp);background:var(--panel2);box-shadow:0 0 0 3px rgba(184,240,74,.18)}
+.modes button:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+.lesson{margin:6px 0 10px;padding:12px;border-radius:8px;background:#0f1d1b;border:1px dashed var(--line)}
+.ltitle{font:700 16px Inter,sans-serif;color:var(--sky)}
+.lesson p{margin:4px 0 8px;font-size:15px}
+.lesson pre{margin:0 0 8px;padding:8px 10px;background:#0a1211;border-radius:6px;font:14px/1.45 "JetBrains Mono",monospace;color:#e9fbe0;white-space:pre-wrap;overflow-wrap:anywhere}
+.lesson .btn{min-height:40px;font-size:14px}
+.task{margin-top:10px;font:700 12px Silkscreen,monospace;color:var(--xp)}
+.qcard .pat{font-size:13px;color:var(--mut)}
+.qcard .pat a{color:var(--sky)}
+.out{white-space:pre-wrap;font:13px "JetBrains Mono",monospace;color:var(--mut);padding:8px 10px;border-bottom:1px solid var(--line)}
+.qcard h3{margin:4px 0 6px;font:600 18px/1.45 Inter,"PingFang SC",sans-serif}
+.hint{color:var(--gold);font-size:14px;margin-top:6px}
+.tables{margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:14px;color:var(--mut)}
+.chip{background:var(--panel2);border:2px solid var(--line);border-radius:6px;padding:6px 10px;font:500 14px "JetBrains Mono",monospace;min-height:40px}
+.chip:hover{border-color:var(--sky)}
+textarea{width:100%;min-height:180px;resize:vertical;background:#0a1211;color:#e9fbe0;border:2px solid var(--line);border-radius:10px;padding:12px 14px;font:16px/1.5 "JetBrains Mono",ui-monospace,Menlo,monospace;tab-size:2}
+textarea:focus{outline:none;border-color:var(--xp)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0}
+.btn{min-height:46px;padding:0 18px;border-radius:8px;border:2px solid var(--line);background:var(--panel2);font-weight:600}
+.btn.go{background:var(--xp);border-color:var(--xp);color:#10200a}
+.btn.ghost{background:none}
+.btn:disabled{opacity:.5;cursor:default}
+.kbd{color:var(--mut);font-size:13px;align-self:center}
+.msg{border-radius:8px;padding:10px 14px;margin-bottom:10px;font-weight:500;display:none}
+.msg.ok{display:block;background:#203a12;border:2px solid var(--xp)}
+.msg.bad{display:block;background:#3a1714;border:2px solid var(--hp)}
+.msg.info{display:block;background:var(--panel);border:2px solid var(--line);color:var(--mut)}
+.res{overflow:auto;max-height:340px;border:2px solid var(--line);border-radius:10px;background:var(--panel)}
+.res:empty{display:none}
+table{border-collapse:collapse;width:100%;font:14px "JetBrains Mono",monospace}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{position:sticky;top:0;background:var(--panel2);color:var(--mut);font-weight:600}
+td.num{text-align:right}
+.cap{font-size:13px;color:var(--mut);padding:6px 10px}
+.win{position:fixed;inset:0;background:rgba(5,10,9,.78);display:none;place-items:center;z-index:20;padding:16px}
+.win.show{display:grid}
+.wbox{background:var(--panel);border:3px solid var(--xp);border-radius:12px;padding:24px;max-width:420px;width:100%;text-align:center}
+.wbox h2{margin:0 0 6px;font:700 30px Silkscreen,Inter,"PingFang SC",sans-serif;color:var(--xp)}
+.wbox .stars{font-size:38px;color:var(--gold);letter-spacing:6px;margin:6px 0}
+.wbox p{color:var(--mut);margin:6px 0 16px}
+.wbox .acts{justify-content:center}
+.loading{color:var(--mut)}
+@media(max-width:1000px){.zones{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:820px){.bgrid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.zones{grid-template-columns:minmax(0,1fr)}.meter{width:80px}.brand{font-size:18px;width:100%}.hud div{min-width:0}}
+@media(prefers-reduced-motion:reduce){.meter i,.hpb i,#mon{transition:none}.dmg,.amb i,.b,.wl,.wr,.hb,.cape,.eyes,.orb,.flametip,.glow,.petsvg{animation:none!important}}
+</style>
+</head>

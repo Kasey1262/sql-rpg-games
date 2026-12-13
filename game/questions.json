@@ -1,0 +1,417 @@
+[
+{
+"w": 0,
+"m": "Moss Slime",
+"p": "Recyclable and Low Fat Products",
+"q": "List the name and price of every product in the 'Snacks' category that costs less than 5.",
+"a": "SELECT name, price FROM products WHERE category = 'Snacks' AND price < 5",
+"o": false,
+"h": "Two conditions joined with AND.",
+"tt": "Snacks under five? I ate them all. Prove it!"
+},
+{
+"w": 0,
+"m": "Acid Slime",
+"p": "Find Customer Referee",
+"q": "Return the names of customers who do NOT live in Seattle. Customers with no city on file count too.",
+"a": "SELECT name FROM customers WHERE city IS NULL OR city <> 'Seattle'",
+"o": false,
+"h": "city <> 'Seattle' is never true when city is NULL. Add OR city IS NULL.",
+"tt": "Seattle-haters, assemble! Bet you forget the NULLs."
+},
+{
+"w": 0,
+"m": "Goblin Scout",
+"p": "Top of the org chart",
+"q": "Find the employee who has no manager. Return their name.",
+"a": "SELECT name FROM employees WHERE manager_id IS NULL",
+"o": false,
+"h": "Use IS NULL, not = NULL.",
+"tt": "Nobody manages the boss. Can you even find her?"
+},
+{
+"w": 0,
+"m": "Moss Slime",
+"p": "Big Countries",
+"q": "Return the id, amount and status of orders that are worth at least 300 OR were refunded.",
+"a": "SELECT id, amount, status FROM orders WHERE amount >= 300 OR status = 'refunded'",
+"o": false,
+"h": "WHERE ... OR ...",
+"tt": "Big orders or refunds... OR is my favourite word."
+},
+{
+"w": 0,
+"m": "Goblin Chief",
+"boss": true,
+"p": "Find Users With Valid E-Mails",
+"q": "BOSS: Return the name and email of customers with a gmail.com address, sorted by name A to Z.",
+"a": "SELECT name, email FROM customers WHERE email LIKE '%@gmail.com' ORDER BY name",
+"o": true,
+"h": "LIKE '%@gmail.com' then ORDER BY name.",
+"tt": "Gmail users, alphabetised. One slip and you're slime food!",
+"phases": [
+{
+"q": "PHASE 2: Return the names of customers who signed up on or after 2024-06-01 and have no city on file.",
+"a": "SELECT name FROM customers WHERE signup_date >= '2024-06-01' AND city IS NULL",
+"o": false,
+"h": "Dates in YYYY-MM-DD text compare correctly with >=. Then AND city IS NULL.",
+"tt": "You got lucky. Dates and NULLs together now!"
+}
+]
+},
+{
+"w": 1,
+"m": "Goblin Scout",
+"p": "Duplicate Emails",
+"q": "Find every email address that appears more than once in the customers table.",
+"a": "SELECT email FROM customers GROUP BY email HAVING COUNT(*) > 1",
+"o": false,
+"h": "GROUP BY email, then filter groups with HAVING COUNT(*) > 1.",
+"tt": "Same email, two faces. You'll never spot the twins!"
+},
+{
+"w": 1,
+"m": "Acid Slime",
+"p": "Group and count",
+"q": "Count the orders in each status. Return status and the count.",
+"a": "SELECT status, COUNT(*) FROM orders GROUP BY status",
+"o": false,
+"h": "GROUP BY status with COUNT(*).",
+"tt": "Count my statuses, little hero."
+},
+{
+"w": 1,
+"m": "Goblin Scout",
+"p": "Average per group",
+"q": "For each customer who has ordered, return customer_id and their average order amount rounded to 2 decimals.",
+"a": "SELECT customer_id, ROUND(AVG(amount), 2) FROM orders GROUP BY customer_id",
+"o": false,
+"h": "ROUND(AVG(amount), 2) with GROUP BY customer_id.",
+"tt": "Averages per customer? Round wrong and I win."
+},
+{
+"w": 1,
+"m": "Moss Slime",
+"p": "Customer Placing the Largest Number of Orders",
+"q": "Which customer placed the most orders? Several customers may tie: return the customer_id of every one of them.",
+"a": "SELECT customer_id FROM orders GROUP BY customer_id HAVING COUNT(*) = (SELECT MAX(c) FROM (SELECT COUNT(*) AS c FROM orders GROUP BY customer_id))",
+"o": false,
+"h": "ORDER BY ... LIMIT 1 would drop the ties. Use HAVING COUNT(*) = (the maximum count, found in a subquery).",
+"tt": "Most orders? There's a tie, and LIMIT 1 won't save you!"
+},
+{
+"w": 1,
+"m": "Goblin Chief",
+"boss": true,
+"p": "HAVING with an aggregate",
+"q": "BOSS: Return department_id and the average salary (rounded to 0 decimals) for departments whose average salary is above 100000.",
+"a": "SELECT department_id, ROUND(AVG(salary), 0) FROM employees GROUP BY department_id HAVING AVG(salary) > 100000",
+"o": false,
+"h": "WHERE filters rows; HAVING filters groups.",
+"tt": "Rich departments only. WHERE can't touch an average!",
+"phases": [
+{
+"q": "PHASE 2: Return each order status and its total amount (rounded to 2 decimals), but only statuses whose total is above 1000.",
+"a": "SELECT status, ROUND(SUM(amount), 2) FROM orders GROUP BY status HAVING SUM(amount) > 1000",
+"o": false,
+"h": "GROUP BY status HAVING SUM(amount) > 1000",
+"tt": "My war chest! Only the big piles count!"
+}
+]
+},
+{
+"w": 2,
+"m": "Bone Archer",
+"p": "Customers Who Never Order",
+"q": "Find customers who have never placed an order. Return their name.",
+"a": "SELECT c.name FROM customers c LEFT JOIN orders o ON o.customer_id = c.id WHERE o.id IS NULL",
+"o": false,
+"h": "LEFT JOIN orders, keep rows where the order side IS NULL.",
+"tt": "Customers who never buy are ghosts, like me."
+},
+{
+"w": 2,
+"m": "Bone Archer",
+"p": "Employees Earning More Than Their Managers",
+"q": "Find employees who earn more than their direct manager. Return the employee's name.",
+"a": "SELECT e.name FROM employees e JOIN employees m ON e.manager_id = m.id WHERE e.salary > m.salary",
+"o": false,
+"h": "Join employees to itself: e.manager_id = m.id.",
+"tt": "Some workers out-earn their bosses. Join me on myself!"
+},
+{
+"w": 2,
+"m": "Ash Wraith",
+"p": "LEFT JOIN with zero counts",
+"q": "Return each department's name and its headcount. Include departments with nobody in them (headcount 0).",
+"a": "SELECT d.name, COUNT(e.id) FROM departments d LEFT JOIN employees e ON e.department_id = d.id GROUP BY d.id, d.name",
+"o": false,
+"h": "Start from departments, LEFT JOIN employees, COUNT(e.id) not COUNT(*).",
+"tt": "Empty departments still count. Zero is a number!"
+},
+{
+"w": 2,
+"m": "Ash Wraith",
+"boss": true,
+"p": "Revenue by category",
+"q": "BOSS: For each product category, return the category and total revenue (quantity times price) from COMPLETED orders, highest revenue first. Round to 2 decimals.",
+"a": "SELECT p.category, ROUND(SUM(oi.quantity * p.price), 2) AS revenue FROM order_items oi JOIN orders o ON o.id = oi.order_id JOIN products p ON p.id = oi.product_id WHERE o.status = 'completed' GROUP BY p.category ORDER BY revenue DESC",
+"o": true,
+"h": "order_items JOIN orders JOIN products, filter status, GROUP BY category.",
+"tt": "Category revenue, completed only. Bones and numbers!",
+"phases": [
+{
+"q": "PHASE 2: Return the names of customers who placed orders but never had a single COMPLETED one.",
+"a": "SELECT c.name FROM customers c JOIN orders o ON o.customer_id = c.id GROUP BY c.id, c.name HAVING SUM(CASE WHEN o.status = 'completed' THEN 1 ELSE 0 END) = 0",
+"o": false,
+"h": "JOIN orders, GROUP BY customer, HAVING the count of completed orders = 0 (SUM of a CASE works).",
+"tt": "Some customers never finish a purchase. Find the restless ones!"
+}
+]
+},
+{
+"w": 3,
+"m": "Lava Golem",
+"p": "Second Highest Salary",
+"q": "Return the second highest DISTINCT salary in the company.",
+"a": "SELECT MAX(salary) FROM employees WHERE salary < (SELECT MAX(salary) FROM employees)",
+"o": false,
+"h": "The max of all salaries below the max. Or DISTINCT + ORDER BY + LIMIT 1 OFFSET 1.",
+"tt": "Second highest salary... the classic trap awaits."
+},
+{
+"w": 3,
+"m": "Lava Golem",
+"p": "Department Highest Salary",
+"q": "Find the employees who earn the highest salary in their department (ties included). Return department name, employee name and salary.",
+"a": "SELECT d.name, e.name, e.salary FROM employees e JOIN departments d ON d.id = e.department_id WHERE e.salary = (SELECT MAX(salary) FROM employees e2 WHERE e2.department_id = e.department_id)",
+"o": false,
+"h": "A correlated subquery: MAX(salary) for the same department_id.",
+"tt": "Top earner per department. Ties included, fool!"
+},
+{
+"w": 3,
+"m": "Arc Golem",
+"p": "Compare with an average",
+"q": "Return the names of employees who earn more than the company's average salary.",
+"a": "SELECT name FROM employees WHERE salary > (SELECT AVG(salary) FROM employees)",
+"o": false,
+"h": "WHERE salary > (SELECT AVG(salary) FROM employees)",
+"tt": "Above average? You're below it."
+},
+{
+"w": 3,
+"m": "Lava Golem",
+"boss": true,
+"p": "CTE: above-average spenders",
+"q": "BOSS: Consider only COMPLETED orders. Return the names of customers whose total spending is above the average total spending of customers with completed orders.",
+"a": "WITH t AS (SELECT customer_id, SUM(amount) AS total FROM orders WHERE status = 'completed' GROUP BY customer_id) SELECT c.name FROM t JOIN customers c ON c.id = t.customer_id WHERE t.total > (SELECT AVG(total) FROM t)",
+"o": false,
+"h": "WITH t AS (per-customer totals) then compare each total with (SELECT AVG(total) FROM t).",
+"tt": "A CTE? You'll need one to survive me!",
+"phases": [
+{
+"q": "PHASE 2: Return the name of the department with the highest total salary bill.",
+"a": "SELECT d.name FROM employees e JOIN departments d ON d.id = e.department_id GROUP BY d.id, d.name ORDER BY SUM(e.salary) DESC LIMIT 1",
+"o": true,
+"h": "JOIN, GROUP BY department, ORDER BY SUM(salary) DESC, LIMIT 1.",
+"tt": "The lava rises! Which department burns the most money?"
+}
+]
+},
+{
+"w": 4,
+"m": "Ash Wraith",
+"p": "Rising Temperature",
+"q": "Return the id of every day that was warmer than the previous calendar day. Careful: one date is missing, so compare dates, not ids.",
+"a": "SELECT w1.id FROM weather w1 JOIN weather w2 ON w1.record_date = date(w2.record_date, '+1 day') WHERE w1.temperature > w2.temperature",
+"o": false,
+"h": "Self join where w1.record_date = date(w2.record_date, '+1 day').",
+"tt": "One day is missing. Compare ids and I strike!"
+},
+{
+"w": 4,
+"m": "Arc Golem",
+"p": "Monthly revenue",
+"q": "Return each month (format YYYY-MM) and the total amount of COMPLETED orders that month, earliest month first. Round to 2 decimals.",
+"a": "SELECT strftime('%Y-%m', order_date) AS month, ROUND(SUM(amount), 2) FROM orders WHERE status = 'completed' GROUP BY month ORDER BY month",
+"o": true,
+"h": "strftime('%Y-%m', order_date) or substr(order_date, 1, 7).",
+"tt": "Month by month, the gears grind on."
+},
+{
+"w": 4,
+"m": "Arc Golem",
+"p": "Game Play Analysis I",
+"q": "Return each customer_id with the date of their first order.",
+"a": "SELECT customer_id, MIN(order_date) FROM orders GROUP BY customer_id",
+"o": false,
+"h": "MIN works on YYYY-MM-DD text dates too.",
+"tt": "First orders only. Can you MIN?"
+},
+{
+"w": 4,
+"m": "Arc Golem",
+"boss": true,
+"p": "Consecutive Numbers",
+"q": "BOSS: Find users who logged in on at least 3 consecutive days. Return user_id (no duplicates).",
+"a": "SELECT DISTINCT a.user_id FROM logins a JOIN logins b ON b.user_id = a.user_id AND b.login_date = date(a.login_date, '+1 day') JOIN logins c ON c.user_id = a.user_id AND c.login_date = date(a.login_date, '+2 day')",
+"o": false,
+"h": "Join logins to itself twice: day+1 and day+2. Or use LAG/LEAD.",
+"tt": "Three days in a row? I log in every day!",
+"phases": [
+{
+"q": "PHASE 2: For each user, return user_id and the number of DISTINCT days they logged in during March 2025.",
+"a": "SELECT user_id, COUNT(DISTINCT login_date) FROM logins WHERE login_date BETWEEN '2025-03-01' AND '2025-03-31' GROUP BY user_id",
+"o": false,
+"h": "WHERE login_date BETWEEN '2025-03-01' AND '2025-03-31', then COUNT(DISTINCT login_date).",
+"tt": "Tick tock! Count the days before the bell tolls!"
+}
+]
+},
+{
+"w": 5,
+"m": "Ember Drake",
+"p": "Rank Scores",
+"q": "Rank employees by salary, highest first, with no gaps in the ranking (equal salaries share a rank). Return name, salary and rank.",
+"a": "SELECT name, salary, DENSE_RANK() OVER (ORDER BY salary DESC) FROM employees",
+"o": false,
+"h": "DENSE_RANK() OVER (ORDER BY salary DESC)",
+"tt": "Dense rank: no gaps, no mercy."
+},
+{
+"w": 5,
+"m": "Ember Drake",
+"p": "Running total",
+"q": "For every order, return customer_id, order_date, amount and that customer's running total of amount, ordered by date (break ties by order id).",
+"a": "SELECT customer_id, order_date, amount, ROUND(SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date, id), 2) FROM orders",
+"o": false,
+"h": "SUM(amount) OVER (PARTITION BY customer_id ORDER BY order_date, id)",
+"tt": "Running totals burn like my fire!"
+},
+{
+"w": 5,
+"m": "Ember Drake",
+"p": "Department Top Three Salaries",
+"q": "Return the employees whose salary is among the top 3 DISTINCT salaries of their department: department name, employee name, salary.",
+"a": "SELECT dname, name, salary FROM (SELECT d.name AS dname, e.name, e.salary, DENSE_RANK() OVER (PARTITION BY e.department_id ORDER BY e.salary DESC) AS r FROM employees e JOIN departments d ON d.id = e.department_id) WHERE r <= 3",
+"o": false,
+"h": "DENSE_RANK() partitioned by department in a subquery, keep r <= 3.",
+"tt": "Top three salaries per department. Can you handle the ties?"
+},
+{
+"w": 5,
+"m": "Ancient Wyrm",
+"boss": true,
+"p": "Game Play Analysis IV",
+"q": "FINAL BOSS: What fraction of users logged in again on the day right after their FIRST login? Return one number rounded to 2 decimals.",
+"a": "WITH f AS (SELECT user_id, MIN(login_date) AS d FROM logins GROUP BY user_id) SELECT ROUND(1.0 * COUNT(l.user_id) / (SELECT COUNT(*) FROM f), 2) FROM f LEFT JOIN logins l ON l.user_id = f.user_id AND l.login_date = date(f.d, '+1 day')",
+"o": false,
+"h": "Find each user's first login with MIN, check for a login on date(first, '+1 day'), divide by the number of users. Multiply by 1.0 to avoid integer division.",
+"tt": "Day-one retention. Few return. Will YOU?",
+"phases": [
+{
+"q": "PHASE 2: Return each customer's latest order: customer_id, order_date and amount. If two orders share the latest date, return both.",
+"a": "SELECT customer_id, order_date, amount FROM (SELECT customer_id, order_date, amount, RANK() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS r FROM orders) WHERE r = 1",
+"o": false,
+"h": "RANK() OVER (PARTITION BY customer_id ORDER BY order_date DESC), keep r = 1.",
+"tt": "You wound me?! Feel the fire of the latest orders!"
+},
+{
+"q": "FINAL PHASE: Which customer has the second highest total of COMPLETED order amounts? Return their customer_id.",
+"a": "SELECT customer_id FROM (SELECT customer_id, DENSE_RANK() OVER (ORDER BY SUM(amount) DESC) AS r FROM orders WHERE status = 'completed' GROUP BY customer_id) WHERE r = 2",
+"o": false,
+"h": "GROUP BY customer_id, then DENSE_RANK() OVER (ORDER BY SUM(amount) DESC) in a subquery, keep r = 2.",
+"tt": "My final form! Second place is all you'll ever be!"
+}
+]
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Acid Slime",
+"p": "Select rows and columns",
+"q": "Return a DataFrame with the name and email of customers who live in Austin.",
+"a": "result = customers.loc[customers['city'] == 'Austin', ['name', 'email']]",
+"o": false,
+"h": "df.loc[condition, ['col1', 'col2']]",
+"tt": "pandas? Python? I'll squash your DataFrame!"
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Moss Slime",
+"p": "value_counts",
+"q": "How many orders are there in each status? Return a Series or DataFrame (status, count).",
+"a": "result = orders['status'].value_counts()",
+"o": false,
+"h": "orders['status'].value_counts()",
+"tt": "value_counts me if you can!"
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Goblin Scout",
+"p": "Handle missing values",
+"q": "Fill missing cities with 'Unknown', then count customers per city (city, count).",
+"a": "result = customers['city'].fillna('Unknown').value_counts()",
+"o": false,
+"h": ".fillna('Unknown') then .value_counts()",
+"tt": "Missing cities, missing courage."
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Bone Archer",
+"p": "Delete Duplicate Emails",
+"q": "Drop duplicate emails, keeping the customer with the smallest id. Return the remaining customers' id and email.",
+"a": "result = customers.sort_values('id').drop_duplicates('email')[['id', 'email']]",
+"o": false,
+"h": "sort_values('id') then drop_duplicates('email')",
+"tt": "Duplicates hide in my bones!"
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Lava Golem",
+"p": "merge + groupby",
+"q": "Return the average salary for each department NAME, rounded to 2 decimals (department name, average).",
+"a": "result = employees.merge(departments, left_on='department_id', right_on='id', suffixes=('', '_d')).groupby('name_d')['salary'].mean().round(2)",
+"o": false,
+"h": "employees.merge(departments, left_on='department_id', right_on='id'), then groupby the department name column.",
+"tt": "merge... then groupby... you'll get lost."
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Arc Golem",
+"p": "pivot_table",
+"q": "Build a pivot table: one row per month (YYYY-MM), one column per order status (alphabetical, pandas' default), values = total amount, missing cells = 0. Round to 2 decimals.",
+"a": "result = orders.assign(month=orders['order_date'].str[:7]).pivot_table(index='month', columns='status', values='amount', aggfunc='sum', fill_value=0).round(2)",
+"o": false,
+"h": "Make a month column with .str[:7], then pivot_table(index='month', columns='status', values='amount', aggfunc='sum', fill_value=0).",
+"tt": "Pivot? I'll pivot you into the swamp!"
+},
+{
+"w": 6,
+"lang": "py",
+"m": "Goblin Chief",
+"boss": true,
+"p": "Customers Who Never Order (pandas)",
+"q": "BOSS: Find customers who never placed an order, in pandas. Return a DataFrame with their names.",
+"a": "result = customers.loc[~customers['id'].isin(orders['customer_id']), ['name']]",
+"o": false,
+"h": "~customers['id'].isin(orders['customer_id'])",
+"tt": "Customers who never order... with no SQL. Ha!",
+"phases": [
+{
+"q": "PHASE 2: How many orders were placed in each month (YYYY-MM)? Return a Series or DataFrame (month, count).",
+"a": "result = orders['order_date'].str[:7].value_counts()",
+"o": false,
+"h": "orders['order_date'].str[:7].value_counts()",
+"tt": "Grr! Count my months, Python hero!",
+"lang": "py"
+}
+]
+}
+]

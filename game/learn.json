@@ -1,0 +1,310 @@
+[
+{
+"w": 0,
+"m": "Moss Slime",
+"t": "SELECT: pick columns",
+"e": "Every query starts with SELECT (which columns you want) and FROM (which table). Separate columns with commas.",
+"x": "SELECT name, category FROM products",
+"q": "Show the name and salary of every employee.",
+"a": "SELECT name, salary FROM employees",
+"o": false,
+"h": "SELECT name, salary FROM employees",
+"tt": "SELECT? Blub. Pick your columns, hero."
+},
+{
+"w": 0,
+"m": "Moss Slime",
+"t": "SELECT * and LIMIT",
+"e": "SELECT * means every column. LIMIT n keeps only the first n rows, handy for peeking at a big table.",
+"x": "SELECT * FROM orders LIMIT 3",
+"q": "Show every column of the first 5 rows of the customers table.",
+"a": "SELECT * FROM customers LIMIT 5",
+"o": true,
+"h": "SELECT * FROM customers LIMIT 5",
+"tt": "Peek at five rows... if you dare."
+},
+{
+"w": 0,
+"m": "Acid Slime",
+"t": "WHERE with numbers",
+"e": "WHERE keeps only the rows that pass a test. Compare numbers with =, <>, <, >, <= and >=.",
+"x": "SELECT name, price FROM products WHERE price > 100",
+"q": "Show the name and salary of employees who earn more than 120000.",
+"a": "SELECT name, salary FROM employees WHERE salary > 120000",
+"o": false,
+"h": "WHERE salary > 120000",
+"tt": "Rich employees only. Can you WHERE?"
+},
+{
+"w": 0,
+"m": "Acid Slime",
+"t": "WHERE with text",
+"e": "Text values go inside single quotes. Matching is exact, including capital letters.",
+"x": "SELECT name FROM customers WHERE city = 'Denver'",
+"q": "Show the name and price of products in the 'Electronics' category.",
+"a": "SELECT name, price FROM products WHERE category = 'Electronics'",
+"o": false,
+"h": "WHERE category = 'Electronics'",
+"tt": "Text needs quotes! Forget them and I bounce."
+},
+{
+"w": 0,
+"m": "Goblin Scout",
+"boss": true,
+"t": "AND / OR",
+"e": "AND needs both tests to pass; OR needs at least one. Use brackets when you mix them.",
+"x": "SELECT name, price FROM products WHERE category = 'Home' AND price < 50",
+"q": "BOSS: Show the id and amount of orders that are 'completed' AND worth more than 200.",
+"a": "SELECT id, amount FROM orders WHERE status = 'completed' AND amount > 200",
+"o": false,
+"h": "WHERE status = 'completed' AND amount > 200",
+"tt": "Completed AND big. Both, or nothing!",
+"phases": [
+{
+"q": "PHASE 2: Show the names of products that are in 'Snacks' OR cost more than 100.",
+"a": "SELECT name FROM products WHERE category = 'Snacks' OR price > 100",
+"o": false,
+"h": "WHERE category = 'Snacks' OR price > 100",
+"tt": "One more! This time OR!"
+}
+]
+},
+{
+"w": 1,
+"m": "Goblin Scout",
+"t": "IN and BETWEEN",
+"e": "IN ('a','b') matches any value in a list. BETWEEN x AND y matches a range, both ends included.",
+"x": "SELECT name, price FROM products WHERE price BETWEEN 10 AND 50",
+"q": "Show the names of customers who live in 'Austin' or 'Denver'. Use IN.",
+"a": "SELECT name FROM customers WHERE city IN ('Austin', 'Denver')",
+"o": false,
+"h": "WHERE city IN ('Austin', 'Denver')",
+"tt": "Austin or Denver. IN or out!"
+},
+{
+"w": 1,
+"m": "Acid Slime",
+"t": "LIKE patterns",
+"e": "LIKE matches text patterns. % stands for any run of characters, _ for exactly one.",
+"x": "SELECT name FROM products WHERE name LIKE '%Bar%'",
+"q": "Show the names of employees whose name starts with 'M'.",
+"a": "SELECT name FROM employees WHERE name LIKE 'M%'",
+"o": false,
+"h": "LIKE 'M%'",
+"tt": "Names starting with M... a mystery!"
+},
+{
+"w": 1,
+"m": "Goblin Scout",
+"t": "IS NULL",
+"e": "NULL means 'no value'. Nothing equals NULL, not even NULL, so = NULL never matches. Use IS NULL or IS NOT NULL.",
+"x": "SELECT name FROM employees WHERE manager_id IS NOT NULL LIMIT 3",
+"q": "Show the names of customers whose city is missing.",
+"a": "SELECT name FROM customers WHERE city IS NULL",
+"o": false,
+"h": "WHERE city IS NULL",
+"tt": "Missing cities! Don't you dare use = NULL."
+},
+{
+"w": 1,
+"m": "Goblin Chief",
+"boss": true,
+"t": "ORDER BY",
+"e": "ORDER BY sorts the result, ascending by default. Add DESC for highest first. LIMIT after ORDER BY gives you a top-N list.",
+"x": "SELECT name, price FROM products ORDER BY price DESC LIMIT 2",
+"q": "BOSS: Show the name and salary of the 3 lowest-paid employees, lowest first.",
+"a": "SELECT name, salary FROM employees ORDER BY salary LIMIT 3",
+"o": true,
+"h": "ORDER BY salary (ascending) then LIMIT 3",
+"tt": "Lowest paid first. Sort it out!",
+"phases": [
+{
+"q": "PHASE 2: Show the name and hire_date of the 2 most recently hired employees, newest first.",
+"a": "SELECT name, hire_date FROM employees ORDER BY hire_date DESC LIMIT 2",
+"o": true,
+"h": "ORDER BY hire_date DESC LIMIT 2",
+"tt": "Newest first! Can you flip the order?"
+}
+]
+},
+{
+"w": 2,
+"m": "Bone Archer",
+"t": "COUNT, SUM, AVG",
+"e": "Aggregate functions squash many rows into one number: COUNT(*) counts rows, SUM adds, AVG averages, MIN and MAX find the extremes.",
+"x": "SELECT COUNT(*), MAX(price) FROM products",
+"q": "What is the total amount of all orders? Return one number.",
+"a": "SELECT SUM(amount) FROM orders",
+"o": false,
+"h": "SELECT SUM(amount) FROM orders",
+"tt": "Add it all up. SUM, if you can!"
+},
+{
+"w": 2,
+"m": "Bone Archer",
+"t": "GROUP BY",
+"e": "GROUP BY splits rows into groups and runs the aggregate once per group. Put the grouping column in SELECT too.",
+"x": "SELECT category, COUNT(*) FROM products GROUP BY category",
+"q": "Show each department_id and how many employees it has.",
+"a": "SELECT department_id, COUNT(*) FROM employees GROUP BY department_id",
+"o": false,
+"h": "GROUP BY department_id with COUNT(*)",
+"tt": "Group them, count them, fear them."
+},
+{
+"w": 2,
+"m": "Ash Wraith",
+"boss": true,
+"t": "HAVING",
+"e": "WHERE filters rows before grouping. HAVING filters groups after grouping, so it can use aggregates like COUNT(*).",
+"x": "SELECT category, COUNT(*) FROM products GROUP BY category HAVING COUNT(*) >= 3",
+"q": "BOSS: Show the customer_id of customers who placed 3 or more orders, with their order count.",
+"a": "SELECT customer_id, COUNT(*) FROM orders GROUP BY customer_id HAVING COUNT(*) >= 3",
+"o": false,
+"h": "GROUP BY customer_id HAVING COUNT(*) >= 3",
+"tt": "WHERE won't help you here. HAVING!",
+"phases": [
+{
+"q": "PHASE 2: Show each product category and its average price (rounded to 2), only categories whose average price is above 20.",
+"a": "SELECT category, ROUND(AVG(price), 2) FROM products GROUP BY category HAVING AVG(price) > 20",
+"o": false,
+"h": "GROUP BY category HAVING AVG(price) > 20",
+"tt": "Averages now! HAVING again!"
+}
+]
+},
+{
+"w": 3,
+"m": "Lava Golem",
+"t": "JOIN",
+"e": "JOIN puts two tables side by side wherever the ON condition matches. Give tables short aliases (e for employees, d for departments) to keep it readable.",
+"x": "SELECT o.id, c.name FROM orders o JOIN customers c ON c.id = o.customer_id LIMIT 3",
+"q": "Show each employee's name with their department's name.",
+"a": "SELECT e.name, d.name FROM employees e JOIN departments d ON d.id = e.department_id",
+"o": false,
+"h": "employees e JOIN departments d ON d.id = e.department_id",
+"tt": "Join two tables? I'll break the bond!"
+},
+{
+"w": 3,
+"m": "Lava Golem",
+"t": "LEFT JOIN",
+"e": "LEFT JOIN keeps every row from the left table even when nothing matches; the right side is then NULL. That is how you find 'missing' things.",
+"x": "SELECT d.name, e.name FROM departments d LEFT JOIN employees e ON e.department_id = d.id WHERE e.id IS NULL",
+"q": "Show every customer's name and the id of each of their orders. Customers with no orders should still appear (with NULL).",
+"a": "SELECT c.name, o.id FROM customers c LEFT JOIN orders o ON o.customer_id = c.id",
+"o": false,
+"h": "customers c LEFT JOIN orders o ON o.customer_id = c.id",
+"tt": "LEFT JOIN keeps everyone... even the lonely."
+},
+{
+"w": 3,
+"m": "Arc Golem",
+"t": "Subqueries",
+"e": "A query inside brackets can stand in for a value. The inner query runs first, then the outer one uses its result.",
+"x": "SELECT name, price FROM products WHERE price = (SELECT MAX(price) FROM products)",
+"q": "Show the name of the employee with the lowest salary, using a subquery.",
+"a": "SELECT name FROM employees WHERE salary = (SELECT MIN(salary) FROM employees)",
+"o": false,
+"h": "WHERE salary = (SELECT MIN(salary) FROM employees)",
+"tt": "A query inside a query? Dizzy yet?"
+},
+{
+"w": 3,
+"m": "Ember Drake",
+"boss": true,
+"t": "Window functions",
+"e": "A window function adds a value to every row without collapsing rows. ROW_NUMBER() OVER (ORDER BY x) numbers rows; PARTITION BY restarts the count per group.",
+"x": "SELECT name, price, ROW_NUMBER() OVER (ORDER BY price DESC) FROM products",
+"q": "BOSS: Show each employee's name, department_id and salary, plus their salary rank inside their department (1 = highest), using RANK().",
+"a": "SELECT name, department_id, salary, RANK() OVER (PARTITION BY department_id ORDER BY salary DESC) FROM employees",
+"o": false,
+"h": "RANK() OVER (PARTITION BY department_id ORDER BY salary DESC)",
+"tt": "Windows! Rank them without collapsing!",
+"phases": [
+{
+"q": "PHASE 2: Number each customer's orders by date with ROW_NUMBER(): customer_id, order_date, row number (break ties by id).",
+"a": "SELECT customer_id, order_date, ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, id) FROM orders",
+"o": false,
+"h": "ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date, id)",
+"tt": "Roar! Number them all!"
+}
+]
+},
+{
+"w": 4,
+"lang": "py",
+"m": "Moss Slime",
+"t": "pandas: pick columns",
+"e": "Every table is a DataFrame. df['col'] gives one column (a Series); df[['a', 'b']] with double brackets gives a smaller DataFrame. Put your answer in result.",
+"x": "result = products[['name', 'price']]",
+"q": "Return a DataFrame with the name and salary of every employee.",
+"a": "result = employees[['name', 'salary']]",
+"o": false,
+"h": "result = employees[['name', 'salary']]",
+"tt": "Two columns, double brackets. Easy? Blub."
+},
+{
+"w": 4,
+"lang": "py",
+"m": "Acid Slime",
+"t": "pandas: filter rows",
+"e": "A comparison like df['price'] > 100 gives True/False per row. Put it inside df[...] to keep the True rows. Combine tests with & and |, each in brackets.",
+"x": "result = products[products['price'] > 100]",
+"q": "Return every column of the employees who earn more than 120000.",
+"a": "result = employees[employees['salary'] > 120000]",
+"o": false,
+"h": "employees[employees['salary'] > 120000]",
+"tt": "Filter the rich ones. Brackets matter!"
+},
+{
+"w": 4,
+"lang": "py",
+"m": "Goblin Scout",
+"t": "pandas: sort and head",
+"e": "sort_values('col') sorts ascending; add ascending=False for highest first. .head(n) keeps the first n rows.",
+"x": "result = products.sort_values('price', ascending=False).head(2)",
+"q": "Return the id and amount of the 3 biggest orders, biggest first.",
+"a": "result = orders.sort_values('amount', ascending=False).head(3)[['id', 'amount']]",
+"o": true,
+"h": "orders.sort_values('amount', ascending=False).head(3)[['id', 'amount']]",
+"tt": "Sort and head. Biggest orders first!"
+},
+{
+"w": 4,
+"lang": "py",
+"m": "Bone Archer",
+"t": "pandas: groupby",
+"e": "df.groupby('col')['other'].sum() is SQL's GROUP BY. Swap sum for mean, count, max and so on. The group becomes the index; that's fine here.",
+"x": "result = products.groupby('category')['price'].mean()",
+"q": "Return the total order amount per customer_id.",
+"a": "result = orders.groupby('customer_id')['amount'].sum()",
+"o": false,
+"h": "orders.groupby('customer_id')['amount'].sum()",
+"tt": "groupby... sum... I'm getting sleepy."
+},
+{
+"w": 4,
+"lang": "py",
+"m": "Goblin Chief",
+"boss": true,
+"t": "pandas: merge",
+"e": "df.merge(other, left_on='a', right_on='b') is SQL's JOIN. When both tables have a column with the same name, pandas adds _x and _y to tell them apart.",
+"x": "result = orders.merge(customers, left_on='customer_id', right_on='id')[['id_x', 'name', 'amount']].head(3)",
+"q": "BOSS: Return each employee's name with their department's name (two columns).",
+"a": "result = employees.merge(departments, left_on='department_id', right_on='id')[['name_x', 'name_y']]",
+"o": false,
+"h": "employees.merge(departments, left_on='department_id', right_on='id'), then pick name_x and name_y.",
+"tt": "merge me if you can! _x and _y await.",
+"phases": [
+{
+"q": "PHASE 2: Return each order's id and the customer's name (two columns).",
+"a": "result = orders.merge(customers, left_on='customer_id', right_on='id')[['id_x', 'name']]",
+"o": false,
+"h": "orders.merge(customers, left_on='customer_id', right_on='id')[['id_x', 'name']]",
+"tt": "Merge again! Orders and customers this time!",
+"lang": "py"
+}
+]
+}
+]
