@@ -12,6 +12,7 @@
   <button class="hb" id="b-bag" type="button">Bag<kbd>I</kbd></button>
   <button class="hb" id="b-jr" type="button">Codex<kbd>J</kbd></button>
   <button class="hb" id="b-pot" type="button">Potion<kbd>H</kbd></button>
+  <button class="hb" id="b-mus" type="button" aria-pressed="true">♪<kbd>M</kbd></button>
   <button class="hb" id="b-help" type="button" aria-label="Home page">Home<kbd>Esc</kbd></button>
 </div>
 <div class="region" id="region"><b id="rbig"></b><span id="rsub"></span></div>
@@ -596,6 +597,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && m) { closeSheet(m.id); return; }
   if (e.code === 'Escape' && !m) { e.preventDefault(); openIntro(); return; }
   if (m && m.id === 'intro' && e.code === 'Enter' && tag !== 'BUTTON') { e.preventDefault(); closeSheet('intro'); return; }
+  if (e.code === 'KeyM') { e.preventDefault(); setMusic(state.music === false); return; }
   if (e.code === 'KeyI') { e.preventDefault(); toggleSheet('bag'); return; }
   if (e.code === 'KeyJ') { e.preventDefault(); toggleSheet('jr'); return; }
   if (m) return;
@@ -611,6 +613,108 @@ document.querySelectorAll('.touch button').forEach(b => {
   b.addEventListener('pointerdown', e => { e.preventDefault(); if (k === 'act') actPressed = true; else { if (k === 'jump') jumpPressed = true; keys[k] = true; } });
   for (const ev of ['pointerup','pointerleave','pointercancel']) b.addEventListener(ev, () => { if (k !== 'act') keys[k] = false; });
 });
+
+
+// ================= music: original 8-bit tunes, synthesised live with Web Audio (no audio files) =================
+// Each song: tempo, root note (MIDI), scale, 8 chords (one per bar, as scale degrees), a melody of 64 eighth notes
+// (numbers are scale degrees, '-' holds the note, '.' is a rest), and how the bass, arpeggio and drums play.
+const SCALES = {major:[0,2,4,5,7,9,11], minor:[0,2,3,5,7,8,10], dorian:[0,2,3,5,7,9,10], phrygian:[0,1,3,5,7,8,10], harm:[0,2,3,5,7,8,11]};
+const SONGS = {
+  meadow:{bpm:116, root:72, scale:'major', prog:[0,4,5,3, 0,4,3,4], lead:'square', bass:'walk', arp:true, drums:'light',
+    mel:'2 - 4 - 7 - 4 2  1 - 4 - 6 - 4 .  0 - 2 - 5 - 4 2  3 - 2 - 1 - . .  4 - 5 4 2 - 0 2  1 - 2 1 -1 - . .  3 - 4 5 7 - 5 4  4 - - - . . 4 .'},
+  forest:{bpm:96, root:69, scale:'dorian', prog:[0,6,3,0, 0,6,3,4], lead:'triangle', bass:'roots', arp:true, drums:'soft', echo:true,
+    mel:'4 - 2 - 0 - 2 4  6 - 4 - 1 - . .  3 - 5 4 3 - 2 -  0 - - - . . 2 .  7 - 6 4 6 - 4 2  1 - 3 - 4 - 6 -  5 - 4 3 2 - 3 -  4 - - - . . . .'},
+  night:{bpm:84, root:62, scale:'minor', prog:[0,5,2,6, 0,5,3,4], lead:'triangle', bass:'roots', arp:true, drums:'none', echo:true,
+    mel:'0 - - 2 4 - 3 2  2 - - 0 -2 - . .  4 - - 5 4 - 2 0  1 - - - . . . .  7 - 6 - 4 - 2 -  5 - 4 - 2 - 0 -  3 - 2 - 1 - 2 -  4 - - - - - . .'},
+  fire:{bpm:132, root:64, scale:'phrygian', prog:[0,1,0,6, 0,1,3,1], lead:'square', bass:'pulse', arp:false, drums:'drive',
+    mel:'0 0 . 0 1 - 0 .  1 1 . 1 2 - 1 .  0 0 . 0 4 - 3 1  0 - - - . . 6 -  4 - 3 - 4 5 4 3  1 - 0 - 1 2 1 0  3 - 2 - 3 4 3 2  1 - - - 0 . . .'},
+  calm:{bpm:88, root:65, scale:'major', prog:[0,5,3,4, 0,5,1,4], lead:'triangle', bass:'roots', arp:true, drums:'none', echo:true,
+    mel:'4 - - 2 0 - 2 -  5 - - 4 2 - . .  3 - 2 3 5 - 3 -  4 - - - . . . .  7 - - 5 4 - 2 -  5 - - 4 0 - . .  1 - 2 3 4 - 3 1  4 - - - - - . .'},
+  battle:{bpm:150, root:69, scale:'minor', prog:[0,5,6,0, 0,5,3,4], lead:'square', bass:'pulse', arp:true, drums:'drive',
+    mel:'0 . 0 2 4 . 2 0  5 . 5 4 2 . 0 .  6 . 6 5 4 . 2 .  0 - - . 4 . 7 .  7 . 6 . 4 . 6 .  5 . 4 . 2 . 4 .  3 . 2 . 3 . 4 .  4 - 4 . 6 . 4 .'},
+  boss:{bpm:160, root:69, scale:'harm', prog:[0,0,5,4, 0,0,3,4], lead:'square', bass:'pulse', arp:true, drums:'drive',
+    mel:'0 0 0 . 0 . -1 .  0 0 0 . 2 . 1 .  5 5 5 . 4 . 2 .  4 - - . 6 . -1 .  7 . 6 . 7 . 4 .  7 . 6 . 7 . 9 .  8 . 7 . 5 . 3 .  4 - - - 6 - - -'},
+  hunt:{bpm:172, root:62, scale:'phrygian', prog:[0,1,0,1, 0,1,3,1], lead:'square', bass:'pulse', arp:false, drums:'drive',
+    mel:'0 . 0 . 1 . 0 .  0 . 0 . 3 . 1 .  0 . 0 . 1 . 0 .  4 . 3 . 1 . 0 .  4 . 4 . 5 . 4 .  4 . 4 . 6 . 5 .  3 . 3 . 4 . 3 .  1 . 0 . 1 . 2 .'}
+};
+const WORLD_SONG = ['meadow','forest','meadow','forest','night','fire','night','fire'];
+const MUSIC = (() => {
+  let ac = null, master = null, echo = null, noise = null, song = null, name = null, step = 0, nextT = 0, timer = null, on = true;
+  const hz = m => 440 * Math.pow(2, (m - 69)/12);
+  const degree = (S, d) => S.root + 12*Math.floor(d/7) + SCALES[S.scale][((d % 7) + 7) % 7];
+  function init(){
+    if (ac) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ac = new AC(); master = ac.createGain(); master.gain.value = 0; master.connect(ac.destination);
+    echo = ac.createDelay(1); echo.delayTime.value = .3; const fb = ac.createGain(); fb.gain.value = .3; const wet = ac.createGain(); wet.gain.value = .45;
+    echo.connect(fb); fb.connect(echo); echo.connect(wet); wet.connect(master);
+    noise = ac.createBuffer(1, ac.sampleRate*.5, ac.sampleRate); const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random()*2 - 1;
+    document.addEventListener('visibilitychange', () => { if (document.hidden) ac.suspend(); else if (on) ac.resume(); });
+    timer = setInterval(tick, 25);
+    return true;
+  }
+  function tone(t, midi, dur, wave, vol, useEcho){
+    const o = ac.createOscillator(), g = ac.createGain(); o.type = wave; o.frequency.value = hz(midi);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + .006); g.gain.setValueAtTime(vol*.75, t + Math.min(.08, dur*.5)); g.gain.linearRampToValueAtTime(0, t + dur);
+    o.connect(g); g.connect(master); if (useEcho) g.connect(echo); o.start(t); o.stop(t + dur + .02);
+  }
+  function hit(t, kind){
+    if (kind === 'kick') { const o = ac.createOscillator(), g = ac.createGain(); o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(40, t + .12); g.gain.setValueAtTime(.32, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g); g.connect(master); o.start(t); o.stop(t + .16); return; }
+    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noise;
+    f.type = kind === 'hat' ? 'highpass' : 'bandpass'; f.frequency.value = kind === 'hat' ? 7000 : 1800;
+    const v = kind === 'hat' ? .035 : kind === 'shake' ? .02 : .09, len = kind === 'hat' || kind === 'shake' ? .04 : .12;
+    g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.001, t + len); s.connect(f); f.connect(g); g.connect(master); s.start(t); s.stop(t + len + .01);
+  }
+  function play(S, i, t){
+    const s16 = 60/S.bpm/4, bar = Math.floor(i/16) % 8, chord = S.prog[bar], pos = i % 16;
+    if (!S._mel) S._mel = S.mel.trim().split(/\s+/);
+    if (pos % 2 === 0) { // melody, eighth notes
+      const k = (i/2) % S._mel.length, tok = S._mel[k];
+      if (tok !== '-' && tok !== '.') { let n = 1; while (S._mel[(k + n) % S._mel.length] === '-') n++; tone(t, degree(S, +tok), n*2*s16*.95, S.lead, S.lead === 'square' ? .045 : .09, S.echo); }
+    }
+    const root = degree(S, chord) - 24;
+    if (S.bass === 'roots' && pos % 8 === 0) tone(t, root, 8*s16*.9, 'triangle', .14);
+    if (S.bass === 'walk' && pos % 4 === 0) tone(t, pos % 8 === 0 ? root : degree(S, chord + 4) - 24, 4*s16*.8, 'triangle', .13);
+    if (S.bass === 'pulse' && pos % 2 === 0) tone(t, pos % 4 === 0 ? root : root + 12, 2*s16*.8, 'triangle', .14);
+    if (S.arp) { const tones = [0, 2, 4, 7]; tone(t, degree(S, chord + tones[pos % 4]) - 12, s16*.8, 'square', .016, S.echo); }
+    if (S.drums === 'drive') { if (pos % 4 === 0) hit(t, 'kick'); if (pos % 8 === 4) hit(t, 'snare'); if (pos % 2 === 0) hit(t, 'hat'); }
+    if (S.drums === 'light') { if (pos === 0 || pos === 10) hit(t, 'kick'); if (pos === 8) hit(t, 'snare'); if (pos % 4 === 2) hit(t, 'hat'); }
+    if (S.drums === 'soft' && pos % 4 === 2) hit(t, 'shake');
+  }
+  function tick(){
+    if (!ac || !song || ac.state !== 'running') return;
+    while (nextT < ac.currentTime + .15) { play(song, step, nextT); nextT += 60/song.bpm/4; step++; }
+  }
+  function fade(to, secs){ const t = ac.currentTime; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(master.gain.value, t); master.gain.linearRampToValueAtTime(to, t + secs); }
+  return {
+    get on(){ return on; }, get song(){ return name; }, get state(){ return ac ? ac.state : 'none'; },
+    start(){ if (!init()) return; if (on && ac.state !== 'running') ac.resume(); },
+    setOn(v){ on = v; if (!ac) return; if (v) { ac.resume(); fade(.7, .4); } else fade(0, .25); },
+    want(n){ // switch songs at most once per call, with a short fade
+      if (!ac || n === name || (name === 'jingle' && n === 'none')) return;
+      name = n; const S = SONGS[n] || null;
+      if (!S) { song = null; if (on) fade(0, .4); return; }
+      fade(0, .15); setTimeout(() => { if (name !== n) return; song = S; step = 0; nextT = ac.currentTime + .05; if (on) fade(.7, .6); }, 170);
+    },
+    jingle(){ // short victory fanfare over silence
+      if (!ac || !on) return; name = 'jingle'; song = null; const t = ac.currentTime + .05; master.gain.cancelScheduledValues(t); master.gain.setValueAtTime(.7, t);
+      [[72,0],[76,.1],[79,.2],[84,.3]].forEach(([m, d]) => tone(t + d, m, .12, 'square', .06));
+      [72,76,79,84].forEach(m => tone(t + .45, m, .7, 'square', .035)); tone(t + .45, 48, .7, 'triangle', .14);
+    }
+  };
+})();
+function musicWanted(){
+  const m = modalOpen();
+  if (m && m.id === 'battle' && B) { if (!$('vict').hidden) return 'none'; return B.boss ? 'boss' : B.hunt ? 'hunt' : (B.chest || B.review) ? 'calm' : 'battle'; }
+  if (m && m.id === 'intro') return 'calm';
+  if (hunt.phase === 'warn' || hunt.phase === 'chase') return 'hunt';
+  return WORLD_SONG[Math.max(0, regionNow)] || 'meadow';
+}
+function setMusic(v){ state.music = v; save(); MUSIC.setOn(v); applyWorldLang(); }
+// browsers only allow sound after the first click or key press
+MUSIC.setOn(state.music !== false);
+const wakeMusic = () => MUSIC.start();
+addEventListener('pointerdown', wakeMusic, {capture:true}); addEventListener('keydown', wakeMusic, {capture:true});
 
 // ================= world runtime =================
 const cv = $('world'), ctx = cv.getContext('2d');
@@ -862,6 +966,8 @@ function applyWorldLang(){
   const hb = (id, en, zh, key) => { $(id).innerHTML = `${tr(en, zh)}<kbd>${key}</kbd>`; };
   hb('b-bag', 'Bag', '背包', 'I'); hb('b-jr', 'Codex', '图鉴', 'J'); hb('b-pot', 'Potion', '药水', 'H'); hb('b-help', 'Home', '主页', 'Esc');
   $('b-help').setAttribute('aria-label', tr('Home page', '主页'));
+  const mon = state.music !== false; $('b-mus').innerHTML = `${mon ? '♪' : '<s>♪</s>'}<kbd>M</kbd>`; $('b-mus').setAttribute('aria-pressed', String(mon));
+  $('b-mus').setAttribute('aria-label', mon ? tr('Music on. Turn it off', '音乐：开。点击关闭') : tr('Music off. Turn it on', '音乐：关。点击打开')); $('b-mus').title = $('b-mus').getAttribute('aria-label');
   $('bagt').textContent = tr('Bag', '背包'); $('bagx').textContent = tr('Close (I)', '关闭（I）');
   $('salv').textContent = tr('Salvage all Common and Magic', '分解所有普通和魔法装备');
   const rn = tr(RAR, I18N.zh.rar);
@@ -1026,6 +1132,7 @@ function hud(){
 let last = performance.now(), miniT = 0, saveTick = 0;
 function frame(t){
   const dt = Math.min(.033, (t - last)/1000); last = t;
+  MUSIC.want(musicWanted());
   if (!modalOpen()) {
     now += dt;
     updatePlayer(dt); updateHunt(dt); updateMons(dt); updateMisc(dt); updateInteract();
@@ -1051,6 +1158,7 @@ function drinkPotion(){
 function openSheet(id){ document.querySelectorAll('.sheet.show').forEach(s => { if (s.id !== 'battle') s.classList.remove('show'); }); $(id).classList.add('show'); keys.left = keys.right = keys.jump = false; }
 function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', B && B.hunt ? tr('A hunter fight is a challenge: you cannot run. Win it!', '追猎者的挑战战不能逃跑，打赢它！') : tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; if (id === 'intro' && !state.tut) { state.tut = 1; save(); } }
 function toggleSheet(id){ if ($('battle').classList.contains('show')) return; if ($(id).classList.contains('show')) closeSheet(id); else { if (id === 'bag') renderBag(); if (id === 'jr') renderJournal(); openSheet(id); } }
+$('b-mus').onclick = () => { MUSIC.start(); setMusic(state.music === false); };
 $('b-bag').onclick = () => toggleSheet('bag'); $('bagx').onclick = () => closeSheet('bag');
 $('b-jr').onclick = () => toggleSheet('jr'); $('jrx').onclick = () => closeSheet('jr');
 $('b-pot').onclick = () => drinkPotion();
@@ -1540,7 +1648,7 @@ function victory(){
     `经验 +${xp}，金币 +${gold}${state.combo > 1 ? ` · 连击 ×${state.combo}` : ''}${firstTry ? '' : ' · 第一次就答对才能累积连击'}。` + (loot.length ? '掉在地上的东西：' : ''));
   $('vloot').innerHTML = loot.map(it => it.pot ? `<li style="color:#ff8a8a">${tr('Potion', '药水')}</li>` : `<li class="r${it.r}">${esc(it.n)} <span style="color:var(--mut);font-weight:400">(${tr(RAR[it.r] + ' ' + it.t, I18N.zh.rar[it.r] + ({weapon:'武器', helm:'头盔', armor:'护甲', boots:'靴子', charm:'护符'}[it.t] || it.t))})</span></li>`).join('');
   $('vict').hidden = false; $('bacts').hidden = true; $('sql').disabled = true; msg('ok', loot.length ? tr('Done! Walk over the loot to pick it up.', '搞定！走过去就能捡起掉落的东西。') : tr('Done! No loot this time.', '搞定！这次没有掉落。'));
-  renderBattleBars(); hudDirty = true; save();
+  renderBattleBars(); hudDirty = true; save(); MUSIC.jingle();
   $('vgo').focus();
 }
 function closeBattle(){ $('battle').classList.remove('show'); $('bubble').hidden = true; hudDirty = true; }
@@ -1569,7 +1677,7 @@ if (window.claude && window.claude.use) window.claude.use('artifact').then(a => 
 cam.x = clamp(P.x - VW/2, 0, W*TS - VW); cam.y = clamp(P.y - VH*.66, 0, Math.max(0, H*TS - VH));
 applyWorldLang(); hud(); requestAnimationFrame(frame);
 openIntro();
-window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, COINS0, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview, get hunt(){ return hunt; }, set huntT(v){ hunt.t = v; }};
+window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, COINS0, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview, MUSIC, get hunt(){ return hunt; }, set huntT(v){ hunt.t = v; }};
 }
 </script>
 </body>

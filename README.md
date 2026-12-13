@@ -73,6 +73,7 @@ quest/
 - **Add a question to the shared bank:** `game/questions.json` or `game/learn.json`. Data Dungeon needs the last question of every zone to be a boss, and inserting in the middle shifts the numbers after it, so update the keys in `POOLS` too (`A<n>` = arena question, `L<n>` = lesson, `A9p0` = the second phase of boss question 9). The build checks that every question is used exactly once.
 - **Tune the difficulty** (`quest/body.part`): the numbers you are most likely to change sit together in the `// ===== Balance` constants (starting gold and potions, potion and hint prices, monster HP and damage, gold lost on defeat, and the hunter: `HUNT_EVERY` seconds between hunts, `HUNT_SPEED` compared with yours, `HUNT_GIVE_UP` seconds before it stops chasing). Player stats are in `stats()`, item stats in `makeItem()`.
 - **Get a new map:** change `MAP_SEED`. Saves from the old map move back to their last campfire and any loot on the ground moves next to it. Walk through the new map once to make sure there is no gap you cannot jump.
+- **Music:** every tune is synthesised in the browser, so there are no audio files. Each song in `SONGS` (`quest/body.part`) is a tempo, a root note, a scale, 8 chords and a 64-note melody written as scale degrees (`-` holds, `.` rests). `WORLD_SONG` picks the song for each region. Press M in the game to turn music on or off.
 - **New gear or legendaries:** `BASES`, `AFX` (affixes) and `UNIQ` (legendaries). A legendary's `fx` can only use effect names that already exist in `AFX`.
 
 ### How answers are judged
