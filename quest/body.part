@@ -267,6 +267,7 @@ const AFX = {
 const START_GOLD = 50, START_POTS = 3;   // what a new game starts with
 const POTION_PRICE = 20, HINT_PRICE = 10; // gold
 const MON_HP_BASE = 14, MON_HP_PER_LV = 11; // monster HP = base + perLv * region level
+const HUNT_EVERY = [60, 120], HUNT_SPEED = 0.85, HUNT_GIVE_UP = 18; // hunter: seconds between hunts, speed vs yours, seconds before it gives up
 const MON_DMG_BASE = 4, MON_DMG_PER_LV = 3; // monster hit = base + perLv * region level
 const DEATH_GOLD_LOSS = 0.05;           // share of gold lost when you fall in battle
 // ==========================================================================
@@ -545,6 +546,8 @@ let VW = 0, VH = 0, Z = 3, DPR = 1;
 function resize(){ DPR = Math.min(2, devicePixelRatio || 1); cv.width = Math.floor(innerWidth*DPR); cv.height = Math.floor(innerHeight*DPR); Z = Math.max(2, Math.floor(Math.min(cv.height/(14*TS), cv.width/(18*TS))), Math.ceil(cv.height/((H-1)*TS))); VW = cv.width/Z; VH = cv.height/Z; }
 addEventListener('resize', resize); resize();
 const P = {x:0, y:0, w:10, h:14, vx:0, vy:0, ground:false, face:1, coyote:0, buf:0, dbl:false, inv:0, safe:{x:0,y:0}, anim:0, hurt:0};
+const rand = (a, b) => a + Math.random()*(b - a);
+let hunt = {phase:'idle', t:0, m:null};
 let cam = {x:0, y:0}, mons = [], coins = [], drops = [], parts = [], floats = [], bumps = new Map(), now = 0, regionNow = -1, paused = false;
 function spawnPos(cp){ const c = CPS[cp]; return {x:c.x*TS + 20, y:(c.gy)*TS - P.h}; }
 function placeAtCp(){ const s = spawnPos(state.cp); P.x = s.x; P.y = s.y; P.vx = P.vy = 0; P.safe = {x:P.x, y:P.y}; }
@@ -553,7 +556,7 @@ function makeMon(def, r, x, y, x0, x1, elite, boss){
   return {def, r, x, y, w:boss?36:12, h:boss?40:12, vx:0, vy:0, x0, x1, tier, elite, boss, hp: base*(elite?2.2:1), max: base*(elite?2.2:1), dir: Math.random()<.5?-1:1, hop: Math.random()*2, dead:false, stun:0, t:Math.random()*6, ox:x};
 }
 function spawnAll(){
-  mons = [];
+  mons = []; hunt = {phase:'idle', t:rand(...HUNT_EVERY), m:null};
   REGIONS.forEach((R, r) => {
     const sp = SPAWNS.filter(s => s.r === r); const eliteIdx = sp.length ? Math.floor(hash(r*31+state.p.lvl) % sp.length) : -1;
     sp.forEach((s, i) => { const def = R.mons[i % 2]; const x = ((s.x0 + s.x1)/2)*TS; const ghost = def[1] === 'ghost'; mons.push(makeMon(def, r, x, (s.gy - (ghost?3:1))*TS - (ghost?0:0), s.x0*TS, s.x1*TS, i === eliteIdx, false)); });
@@ -620,7 +623,7 @@ function hurtPlayer(dmg, why){
 function defeat(why){
   const lost = Math.floor(state.p.gold * DEATH_GOLD_LOSS);
   state.p.gold -= lost; state.p.hp = stats().maxhp; state.combo = 0; state.esc = 5;
-  placeAtCp(); P.inv = 2;
+  placeAtCp(); P.inv = 2; if (hunt.phase !== 'idle') endHunt();
   toast(tr(`${why} You wake at the campfire${lost ? ` and dropped ${lost} gold` : ''}.`, `${why}你在营火旁醒来${lost ? `，掉了 ${lost} 金币` : ''}。`), '#ff5a4e');
   hudDirty = true; save();
 }
@@ -649,20 +652,73 @@ function updatePlayer(dt){
   const cx = Math.floor((P.x+P.w/2)/TS), cy = Math.floor((P.y+P.h-2)/TS);
   if (P.y > H*TS || tAt(cx, cy) === LIQ) {
     const st2 = stats(); P.x = P.safe.x; P.y = P.safe.y; P.vx = P.vy = 0; P.inv = 1;
-    hurtPlayer(Math.round(st2.maxhp*.12), 'You fell in!');
+    hurtPlayer(Math.round(st2.maxhp*.12), tr('You fell in!', '你掉下去了！'));
   }
   P.inv -= dt; P.hurt -= dt;
   P.anim += Math.abs(P.vx)*dt;
   // regen out of combat
   if (state.p.hp < st.maxhp) { P.regen = (P.regen||0) + dt; if (P.regen > 2) { P.regen = 0; state.p.hp = Math.min(st.maxhp, state.p.hp + 1); hudDirty = true; } }
 }
+// ================= hunter: falls from the sky and chases you =================
+const nearCamp = (tiles_) => CPS.some(c => Math.abs(c.x*TS - P.x) < tiles_*TS);
+const nearBoss = () => BOSSES.some(b => !(state.down && state.down[b.r]) && Math.abs(b.x*TS - P.x) < 26*TS);
+function endHunt(){ if (hunt.m) { hunt.m.dead = true; const i = mons.indexOf(hunt.m); if (i >= 0) mons.splice(i, 1); } hunt = {phase:'idle', t:rand(...HUNT_EVERY), m:null}; }
+function dropHunter(m, behind){
+  m.x = clamp(P.x - P.face*behind, 8, W*TS - 24); m.y = Math.max(0, cam.y - 24); m.vx = 0; m.vy = 0; m.stuck = 0;
+}
+function updateHunt(dt){
+  if (hunt.phase === 'idle') {
+    if (!state.tut || nearCamp(10) || nearBoss() || P.y > H*TS) return;
+    hunt.t -= dt;
+    if (hunt.t <= 0) { hunt.phase = 'warn'; hunt.t = 2; toast(tr('⚠ Something is hunting you. Run!', '⚠ 有东西在追你，快跑！'), '#ff5a4e'); }
+    return;
+  }
+  if (hunt.phase === 'warn') {
+    hunt.t -= dt;
+    if (hunt.t <= 0) {
+      const r = regionAt(P.x), R = REGIONS[r], def = R.mons[Math.floor(Math.random()*R.mons.length)];
+      const m = makeMon(def, r, 0, 0, 0, W*TS, false, false);
+      m.hunter = true; m.hp = m.max = Math.round(m.max*1.5); m.x0 = 0; m.x1 = W*TS;
+      dropHunter(m, Math.min(VW*.45, 130)); mons.push(m);
+      hunt.phase = 'chase'; hunt.t = 0; hunt.m = m;
+    }
+    return;
+  }
+  // chase
+  const m = hunt.m; if (!m || m.dead) { endHunt(); return; }
+  hunt.t += dt;
+  const dist = Math.abs((m.x + m.w/2) - (P.x + P.w/2));
+  if (hunt.t > HUNT_GIVE_UP || dist > VW*.9 || nearCamp(3)) {
+    const il = REGIONS[regionAt(P.x)].lv, g = 5*il + Math.floor(Math.random()*6), xp = gainXp(8*il);
+    gainGold(g); hudDirty = true; save();
+    toast(tr(`You got away! +${g} gold, +${xp} XP`, `甩掉了！金币 +${g}，经验 +${xp}`), '#b8f04a');
+    endHunt();
+  }
+}
+function moveHunter(m, dt){
+  const st = stats(), speed = 140 * HUNT_SPEED * (1 + Math.min(state.p.lvl, 20)*.004);
+  const dx = (P.x + P.w/2) - (m.x + m.w/2); m.dir = Math.sign(dx) || m.dir;
+  if (m.def[1] === 'ghost') { // ghosts fly straight at you
+    const dy = (P.y + P.h/2) - (m.y + m.h/2), d = Math.hypot(dx, dy) || 1;
+    m.x += dx/d*speed*dt; m.y += dy/d*speed*dt; return;
+  }
+  m.vx = m.dir * speed;
+  m.vy = Math.min(m.vy + 1400*dt, 560); const ox = m.x; moveBody(m, dt);
+  const ahead = Math.floor((m.x + (m.dir > 0 ? m.w + 4 : -4))/TS), below = Math.floor((m.y + m.h + 2)/TS);
+  const gap = m.ground && !solid(tAt(ahead, below)) && tAt(ahead, below) !== PLAT;
+  m.stuck = Math.abs(m.x - ox) < speed*dt*.3 ? (m.stuck||0) + dt : 0;
+  if (m.ground && (m.wall || gap || P.y + P.h < m.y - 20 || m.stuck > .25)) m.vy = m.stuck > .8 ? -520 : -430;
+  if (m.y > H*TS || tAt(Math.floor((m.x+m.w/2)/TS), Math.floor((m.y+m.h-2)/TS)) === LIQ) dropHunter(m, Math.min(dist0(m), VW*.45));
+}
+const dist0 = m => Math.max(40, Math.abs(m.x - P.x));
 function updateMons(dt){
   for (const m of mons){
     if (m.dead) { if (!m.boss && m.respawn && now > m.respawn && Math.abs(m.ox - cam.x - VW/2) > VW) { Object.assign(m, {dead:false, hp:m.max, x:m.ox}); } continue; }
-    if (Math.abs(m.x - P.x) > VW*1.2) continue;
+    if (!m.hunter && Math.abs(m.x - P.x) > VW*1.2) continue;
     m.t += dt; m.stun -= dt;
     const kind = m.def[1];
-    if (m.boss) { m.vx = 0; m.vy = Math.min(m.vy + 1400*dt, 560); moveBody(m, dt); }
+    if (m.hunter) moveHunter(m, dt);
+    else if (m.boss) { m.vx = 0; m.vy = Math.min(m.vy + 1400*dt, 560); moveBody(m, dt); }
     else if (kind === 'ghost') { if (m.stun <= 0) m.x += m.dir*28*dt; if (m.x < m.x0 || m.x > m.x1) { m.dir *= -1; m.x = clamp(m.x, m.x0, m.x1); } m.y += Math.sin(m.t*2.2)*12*dt; }
     else {
       if (m.stun > 0) m.vx = 0;
@@ -853,9 +909,9 @@ function render(){
     ctx.save(); ctx.translate(x + w/2, y + h); const flip = kind === 'dragon' ? (m.boss ? -1 : (m.dir < 0 ? -1 : 1)) : (m.dir < 0 ? 1 : -1);
     ctx.scale(flip, sy); if (m.stun > 0) ctx.globalAlpha = .5 + Math.sin(now*30)*.3;
     ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(-w/2 + 2, -1, w - 4, 2);
-    if (m.elite || m.boss) { const s = silhouette(img, m.boss ? '#ff5a4e' : '#ffd23f', 'sil'+kind+m.def[2]+m.boss); for (const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]) ctx.drawImage(s, -w/2 + a, -h + b, w, h); }
+    if (m.elite || m.boss || m.hunter) { const s = silhouette(img, m.boss || m.hunter ? '#ff5a4e' : '#ffd23f', 'sil'+kind+m.def[2]+(m.boss||m.hunter)); for (const [a,b] of [[-1,0],[1,0],[0,-1],[0,1]]) ctx.drawImage(s, -w/2 + a, -h + b, w, h); }
     ctx.drawImage(img, -w/2, -h, w, h); ctx.restore();
-    if (m.elite || m.boss) { ctx.fillStyle = '#000'; ctx.fillText(m.def[0], m.x + m.w/2 + .5, y - 3.5); ctx.fillStyle = m.boss ? '#ff9b3f' : '#ffd23f'; ctx.fillText((m.elite ? 'Elite ' : '') + m.def[0], m.x + m.w/2, y - 4); }
+    if (m.elite || m.boss || m.hunter) { const label = m.hunter ? tr('Hunter', '追猎者') : (m.elite ? 'Elite ' : '') + m.def[0]; ctx.fillStyle = '#000'; ctx.fillText(label, m.x + m.w/2 + .5, y - 3.5); ctx.fillStyle = m.boss ? '#ff9b3f' : m.hunter ? '#ff5a4e' : '#ffd23f'; ctx.fillText(label, m.x + m.w/2, y - 4); }
   }
   // player
   const fr = !P.ground ? 'j' : Math.abs(P.vx) > 20 ? (Math.floor(P.anim/10) % 2 ? 'w1' : 'w2') : 'idle';
@@ -866,6 +922,12 @@ function render(){
   for (const f of floats) { ctx.globalAlpha = Math.min(1, f.life*2); ctx.fillStyle = '#000'; ctx.fillText(f.text, f.x+5.5, f.y+.5); ctx.fillStyle = f.color; ctx.fillText(f.text, f.x+5, f.y); } ctx.globalAlpha = 1;
   // ambient (screen space)
   ctx.setTransform(1,0,0,1,0,0);
+  if (hunt.phase !== 'idle') { // red edges while a hunter is coming or chasing
+    const a = hunt.phase === 'warn' ? .25 + Math.sin(now*14)*.2 : .18, e = Math.min(cv.width, cv.height)*.12;
+    for (const [x0, y0, x1, y1, gx, gy, gw, gh] of [[0,0,e,0,0,0,e,cv.height],[cv.width,0,cv.width-e,0,cv.width-e,0,e,cv.height]]) { const g = ctx.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, `rgba(255,40,40,${a})`); g.addColorStop(1, 'rgba(255,40,40,0)'); ctx.fillStyle = g; ctx.fillRect(gx, gy, gw, gh); }
+    const m = hunt.m;
+    if (m && (m.x + m.w < cam.x || m.x > cam.x + VW)) { const left = m.x < cam.x, sx = left ? 18*DPR : cv.width - 18*DPR, sy = ((P.y - cam.y)*Z); ctx.fillStyle = '#ff5a4e'; ctx.font = `bold ${22*DPR}px Silkscreen, monospace`; ctx.textAlign = 'center'; ctx.fillText(left ? '◀!' : '!▶', sx + (left ? 14 : -14)*DPR, sy); }
+  }
   if (!RM) {
     while (ambient.length < 26) ambient.push({x:Math.random(), y:Math.random(), s:Math.random(), p:Math.random()*6});
     const A = {pollen:['#fff7c0',.02,-.01,2], fly:['#e8ff8a',.02,-.02,3], dust:['#e6d3a3',.05,.005,2], wisp:['#8fd0ff',.01,-.04,3], ember:['#ff8a3d',.015,-.06,3], fog:['rgba(220,235,255,.10)',.02,0,40]}[sk.amb] || null;
@@ -894,7 +956,7 @@ function frame(t){
   const dt = Math.min(.033, (t - last)/1000); last = t;
   if (!modalOpen()) {
     now += dt;
-    updatePlayer(dt); updateMons(dt); updateMisc(dt); updateInteract();
+    updatePlayer(dt); updateHunt(dt); updateMons(dt); updateMisc(dt); updateInteract();
     cam.x += ((P.x + P.w/2 - VW/2) - cam.x) * Math.min(1, dt*8); cam.y += ((P.y - VH*.66) - cam.y) * Math.min(1, dt*6);
     cam.x = clamp(cam.x, 0, W*TS - VW); cam.y = clamp(cam.y, 0, Math.max(0, H*TS - VH));
     saveTick += dt; if (saveTick > 20) { saveTick = 0; state.p.x = Math.round(P.safe.x); state.p.y = Math.round(P.safe.y); save(); }
@@ -915,7 +977,7 @@ function drinkPotion(){
 
 // ================= sheets =================
 function openSheet(id){ document.querySelectorAll('.sheet.show').forEach(s => { if (s.id !== 'battle') s.classList.remove('show'); }); $(id).classList.add('show'); keys.left = keys.right = keys.jump = false; }
-function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; if (id === 'intro' && !state.tut) { state.tut = 1; save(); } }
+function closeSheet(id){ if (id === 'battle') { if (!$('vict').hidden) $('vgo').click(); else if ($('flee').disabled) msg('bad', B && B.hunt ? tr('A hunter fight is a challenge: you cannot run. Win it!', '追猎者的挑战战不能逃跑，打赢它！') : tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); else $('flee').click(); return; } $(id).classList.remove('show'); hudDirty = true; if (id === 'intro' && !state.tut) { state.tut = 1; save(); } }
 function toggleSheet(id){ if ($('battle').classList.contains('show')) return; if ($(id).classList.contains('show')) closeSheet(id); else { if (id === 'bag') renderBag(); if (id === 'jr') renderJournal(); openSheet(id); } }
 $('b-bag').onclick = () => toggleSheet('bag'); $('bagx').onclick = () => closeSheet('bag');
 $('b-jr').onclick = () => toggleSheet('jr'); $('jrx').onclick = () => closeSheet('jr');
@@ -1204,14 +1266,17 @@ async function reviewNext(){
 }
 function openBattle(m, stomp){
   const R = REGIONS[m.r];
-  B = {m, r:m.r, kind:m.def[1], color:m.def[2], boss:m.boss, ph:0, keys: m.boss ? R.bkeys : null, misses:0, wrongQ:0, wind:false, usedAnswer:false, hinted:false, busy:false, chest:false};
-  B.key = m.boss ? B.keys[0] : pickKey(R.pool);
-  setupBattleView(R, m.boss ? `BOSS ${m.def[0]}` : `${m.elite ? 'Elite ' : ''}${m.def[0]} · LV ${m.tier}`);
+  B = {m, r:m.r, kind:m.def[1], color:m.def[2], boss:m.boss, ph:0, keys: m.boss ? R.bkeys : null, misses:0, wrongQ:0, wind:false, usedAnswer:false, hinted:false, busy:false, chest:false, hunt:!!m.hunter};
+  // a hunter quizzes you on any region you have reached so far
+  B.key = m.boss ? B.keys[0] : m.hunter ? pick(REGIONS.slice(0, m.r + 1).flatMap(Q => Q.pool)) : pickKey(R.pool);
+  if (m.hunter) { B.r = regionOfKey(B.key); hunt.phase = 'caught'; }
+  setupBattleView(R, m.boss ? `BOSS ${m.def[0]}` : m.hunter ? tr(`Hunter ${m.def[0]} · challenge`, `追猎者 ${m.def[0]} · 挑战`) : `${m.elite ? 'Elite ' : ''}${m.def[0]} · LV ${m.tier}`);
   if (stomp) {
     if (m.boss) { msg('info', tr('You land on the boss. It shrugs it off!', '你踩在 Boss 头上，它毫不在意！')); }
     else { const d = Math.min(Math.round(stats().attack*.5), Math.ceil(m.hp) - 1); if (d > 0) { m.hp -= d; setTimeout(() => { floatText($('bmon'), '-'+d); monsterHurt(false); }, RM?0:500); } msg('ok', tr(`First strike! You jumped on it for ${d} damage. Now finish it with a query.`, `先手！你踩它造成了 ${d} 点伤害。现在用查询解决它。`)); }
   }
   showQuestion(true);
+  if (m.hunter) msg('bad', tr('Caught! A challenge fight: no running away. The question can come from any region you have reached. Win for better loot.', '被抓住了！挑战战：不能逃跑。题目可能来自你到过的任何区域。打赢会掉更好的装备。'));
 }
 function openQuiz(tx, ty, idx){
   const r = regionAt(tx*TS), R = REGIONS[r];
@@ -1253,7 +1318,8 @@ function renderBattleBars(){
   $('bhp').style.width = (state.p.hp/st.maxhp*100) + '%';
   $('bgold').textContent = state.p.gold; $('bpots').textContent = state.p.pots;
   if (B.chest || B.review) $('flee').textContent = B.review ? tr('Stop review', '结束复习') : tr('Leave it', '放弃');
-  if (!B.chest && !B.review) { $('flee').textContent = tr(`Run away (${state.esc} left)`, `逃跑（还剩 ${state.esc} 次）`); $('flee').disabled = state.esc <= 0; }
+  if (B.hunt) { $('flee').textContent = tr('No escape (challenge)', '挑战战不能逃跑'); $('flee').disabled = true; }
+  else if (!B.chest && !B.review) { $('flee').textContent = tr(`Run away (${state.esc} left)`, `逃跑（还剩 ${state.esc} 次）`); $('flee').disabled = state.esc <= 0; }
   const mh = $('mhp');
   if (B.boss) { mh.className = 'hpb seg'; mh.innerHTML = B.keys.map((_,i)=>`<i class="${i<B.ph?'gone':''}"></i>`).join(''); }
   else if (B.chest) { mh.className = 'hpb'; mh.innerHTML = '<i style="width:100%;background:#ffd23f"></i>'; }
@@ -1380,15 +1446,17 @@ function victory(){
     xp = 150*il; gold = 40*il; loot.push(makeItem(il, 2), makeItem(il, first ? 3 : 2, null, first ? 3 : null));
     if (Math.random() < .5) loot.push({pot:1});
     if (first) { openGates(); if (B.r < REGIONS.length-1) toast(tr('The gate ahead opens!', '前方的大门打开了！'), '#b8f04a'); else toast(tr('You defeated the Ancient Wyrm. You are a Query Legend!', '你打败了远古巨龙。你是查询传奇！'), '#ff8a2a'); }
+  } else if (B.hunt) {
+    xp = 35*il; gold = 12*il; loot.push(makeItem(il, 2)); if (Math.random() < .35) loot.push(makeItem(il, 1)); if (Math.random() < .3) loot.push({pot:1});
   } else {
     const m = B.m; xp = (m.elite ? 45 : 15)*il; gold = (m.elite ? 12 : 4)*il + Math.floor(Math.random()*4);
     if (m.elite) loot.push(makeItem(il, 1)); else if (Math.random() < .45) loot.push(makeItem(il)); else if (Math.random() < .15) loot.push({pot:1});
   }
-  if (B.m) { B.m.dead = true; B.m.respawn = now + 120; }
+  if (B.hunt) endHunt(); else if (B.m) { B.m.dead = true; B.m.respawn = now + 120; }
   const comboMult = 1 + Math.min(state.combo, 10) * .05;
   xp = gainXp(Math.round(xp * comboMult)); gainGold(gold);
   loot.forEach((it, i) => spawnDrop(at.x + (i - loot.length/2)*10, at.y, it));
-  $('vtitle').textContent = B.chest ? tr('Quiz solved!', '小测验通过！') : B.boss ? tr('Boss defeated!', '打败了 Boss！') : tr('Victory!', '胜利！');
+  $('vtitle').textContent = B.chest ? tr('Quiz solved!', '小测验通过！') : B.hunt ? tr('Hunter beaten!', '打败了追猎者！') : B.boss ? tr('Boss defeated!', '打败了 Boss！') : tr('Victory!', '胜利！');
   $('vtext').textContent = tr(`+${xp} XP, +${gold} gold${state.combo > 1 ? ` · combo ×${state.combo}` : ''}${firstTry ? '' : ' · strike right first time to build your combo'}.` + (loot.length ? ' Dropped on the ground:' : ''),
     `经验 +${xp}，金币 +${gold}${state.combo > 1 ? ` · 连击 ×${state.combo}` : ''}${firstTry ? '' : ' · 第一次就答对才能累积连击'}。` + (loot.length ? '掉在地上的东西：' : ''));
   $('vloot').innerHTML = loot.map(it => it.pot ? `<li style="color:#ff8a8a">${tr('Potion', '药水')}</li>` : `<li class="r${it.r}">${esc(it.n)} <span style="color:var(--mut);font-weight:400">(${tr(RAR[it.r] + ' ' + it.t, I18N.zh.rar[it.r] + ({weapon:'武器', helm:'头盔', armor:'护甲', boots:'靴子', charm:'护符'}[it.t] || it.t))})</span></li>`).join('');
@@ -1398,7 +1466,7 @@ function victory(){
 }
 function closeBattle(){ $('battle').classList.remove('show'); $('bubble').hidden = true; hudDirty = true; }
 $('vgo').onclick = () => { closeBattle(); B = null; P.inv = .6; };
-$('flee').onclick = () => { if (B && B.busy) return; if (B && B.m) { if (state.esc <= 0) { msg('bad', tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); return; } state.esc--; toast(tr(`You ran away. ${state.esc} run-away${state.esc===1?'':'s'} left (a campfire restores them).`, `你逃跑了。还剩 ${state.esc} 次（营火可以恢复）。`), '#7fd9ff'); B.m.stun = 2.5; } P.inv = 2.5; P.vx = 0; P.vy = -200; closeBattle(); B = null; save(); };
+$('flee').onclick = () => { if (B && (B.busy || B.hunt)) return; if (B && B.m) { if (state.esc <= 0) { msg('bad', tr('No run-aways left! Win this fight, or rest at a campfire to get 5 back.', '逃跑次数用完了！打赢这一场，或者去营火恢复 5 次。')); return; } state.esc--; toast(tr(`You ran away. ${state.esc} run-away${state.esc===1?'':'s'} left (a campfire restores them).`, `你逃跑了。还剩 ${state.esc} 次（营火可以恢复）。`), '#7fd9ff'); B.m.stun = 2.5; } P.inv = 2.5; P.vx = 0; P.vy = -200; closeBattle(); B = null; save(); };
 $('run').onclick = doRun; $('submit').onclick = doSubmit;
 $('hintbtn').onclick = () => {
   if (!B) return; const st = stats();
@@ -1422,7 +1490,7 @@ if (window.claude && window.claude.use) window.claude.use('artifact').then(a => 
 cam.x = clamp(P.x - VW/2, 0, W*TS - VW); cam.y = clamp(P.y - VH*.66, 0, Math.max(0, H*TS - VH));
 applyWorldLang(); hud(); requestAnimationFrame(frame);
 openIntro();
-window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, COINS0, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview};
+window.__qq = {state, P, mons, REGIONS, CPS, BOSSES, COINS0, tiles, W, H, TS, RW, SPR, openBattle: m => openBattle(m, false), get B(){ return B; }, getQ, stats, makeItem, placeAtCp, spawnDrop, headBump, hash, openCamp, openReview, get hunt(){ return hunt; }, set huntT(v){ hunt.t = v; }};
 }
 </script>
 </body>

@@ -4,7 +4,7 @@ Two browser games for practising SQL and pandas while you play. They share one q
 
 | Game | What it is | Entry point |
 |---|---|---|
-| **Query Quest** | A side-scrolling pixel platformer with loot: 8 connected regions, Q-blocks, gear in four rarities with light beams, multi-phase bosses, campfire saves, a mistake book with review, and a Chinese/English switch. 72 questions. | `quest/index.html` |
+| **Query Quest** | A side-scrolling pixel platformer with loot: 8 connected regions, Q-blocks, gear in four rarities with light beams, multi-phase bosses, hunters that drop from the sky and chase you, campfire saves, a mistake book with review, and a Chinese/English switch. 72 questions. | `quest/index.html` |
 | **Data Dungeon** | A level-map monster fighter: a Learn path (a short lesson before each fight) and an interview Arena, with combos, multi-phase bosses and gear. 54 questions. | `game/index.html` |
 
 **Play online:** <https://kasey1262.github.io/sql-rpg-games/> (Query Quest: [/quest/](https://kasey1262.github.io/sql-rpg-games/quest/), Data Dungeon: [/game/](https://kasey1262.github.io/sql-rpg-games/game/)). Nothing to install; progress is saved in your browser.
@@ -71,7 +71,7 @@ quest/
 - **Add a question to Query Quest only (easiest):** append one entry to `quest/extra.json` in the same format, then put it in a region in `POOLS` in `quest/build.py` with `X(n)` (`X(0)` is the first question in extra.json). Data Dungeon is not affected.
 - **Add the Chinese for it:** add the same key (for example `A38`) to `quest/zh.json` with `q` and `h`. The build checks that every question has a translation. Interface text is written as `tr('English', '中文')` in `quest/body.part`.
 - **Add a question to the shared bank:** `game/questions.json` or `game/learn.json`. Data Dungeon needs the last question of every zone to be a boss, and inserting in the middle shifts the numbers after it, so update the keys in `POOLS` too (`A<n>` = arena question, `L<n>` = lesson, `A9p0` = the second phase of boss question 9). The build checks that every question is used exactly once.
-- **Tune the difficulty** (`quest/body.part`): the numbers you are most likely to change sit together in the `// ===== Balance` constants (starting gold and potions, potion and hint prices, monster HP and damage, gold lost on defeat). Player stats are in `stats()`, item stats in `makeItem()`.
+- **Tune the difficulty** (`quest/body.part`): the numbers you are most likely to change sit together in the `// ===== Balance` constants (starting gold and potions, potion and hint prices, monster HP and damage, gold lost on defeat, and the hunter: `HUNT_EVERY` seconds between hunts, `HUNT_SPEED` compared with yours, `HUNT_GIVE_UP` seconds before it stops chasing). Player stats are in `stats()`, item stats in `makeItem()`.
 - **Get a new map:** change `MAP_SEED`. Saves from the old map move back to their last campfire and any loot on the ground moves next to it. Walk through the new map once to make sure there is no gap you cannot jump.
 - **New gear or legendaries:** `BASES`, `AFX` (affixes) and `UNIQ` (legendaries). A legendary's `fx` can only use effect names that already exist in `AFX`.
 
